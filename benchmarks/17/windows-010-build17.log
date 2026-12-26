@@ -1,0 +1,37 @@
+Rawfold 0.1.0 | Build 17 | Windows x64 | GPL-3.0-only | unsigned
+PASS tools/language_test.py (3): catalog, language selection, saved preference and queue protection.
+PASS tools/photo_exif_test.py (6), tools/feedback_test.py (4).
+PASS Native Qt English and Simplified Chinese: Nikon D750 archive, test restore, exact bytes, SHA-256, timestamps and file attributes. No new compression claims.
+WiX 3.14.1: per-user ICE91 and private font language LGHT1101 warnings.
+Package inspection and tests (before installation)
+PASS MSI /a administrative extraction; not a live install.
+PASS SHA-256 86633284 7cb4a642af770c326b69ccaa897b4637233ac46bf3cd1ace076b87f01135844c Rawfold-0.1.0-build17-Windows-x64-Standalone.exe
+PASS SHA-256 73970407 300b03643a7d5c43d1c63ef26b08248f36f1ae17dae7ed650f9893445c16284a Rawfold-0.1.0-build17-Windows-x64-Setup.msi
+PASS SHA-256 82375182 8b2110038e1c6aa8c976ea67c3d249aa8dd6c12981aaed500ccef72f254baa29 Rawfold-0.1.0-build17-Windows-x64-Portable.zip
+PASS MSI product 0.1.0 / build 17, PE product 0.1.0 / file 0.1.0.17, offline GPLv3 and skill payloads.
+PASS Build 17 EXIF module; MSI distinct ProductCode, stable UpgradeCode, same-version detection, build guard.
+PASS MSI tables (not a live install): per-user HKCU, LocalAppData/Rawfold, Start menu, install navigation, upgrade and uninstall actions; 313 files.
+PASS 3 codec executables + 11 DLLs byte-identical to Build 16.
+PASS MSI /a : 313 files byte-identical to staged distribution; no extras in Rawfold/.
+PASS ZIP : 313 files byte-identical to staged distribution; no extras in Rawfold/.
+Self-test: native Windows Qt, bundled RPU771, SHA-256, preview, archive, verify, independent restore, byte comparison, Windows file metadata.
+PASS Standalone en: Rawfold-0.1.0-build17-Windows-x64-Standalone.exe --self-test exit 0; temporary directory empty (9.5 s, wall time incl. startup).
+PASS Standalone zh: Rawfold-0.1.0-build17-Windows-x64-Standalone.exe --self-test exit 0; temporary directory empty (9.0 s, wall time incl. startup).
+PASS MSI administrative image en: Rawfold.exe --self-test exit 0; temporary directory empty (7.9 s, wall time incl. startup).
+PASS MSI administrative image zh: Rawfold.exe --self-test exit 0; temporary directory empty (7.1 s, wall time incl. startup).
+PASS Portable ZIP en: Rawfold.exe --self-test exit 0; temporary directory empty (7.7 s, wall time incl. startup).
+PASS Portable ZIP zh: Rawfold.exe --self-test exit 0; temporary directory empty (7.5 s, wall time incl. startup).
+PASS Launcher en: Rawfold.cmd --self-test exit 0; temporary directory empty (9.6 s, wall time incl. startup).
+PASS Legacy launcher en: CR2C-Studio.cmd --self-test exit 0; temporary directory empty (9.3 s, wall time incl. startup).
+PASS packaged feedback helper: old receipt, 10/10, 21.10%, no version inferred.
+PASS offline evidence audit: audit_studio08.py
+PASS offline evidence audit: canon10.py audit --out benchmarks/10
+PASS offline evidence audit: release_benchmark.py --step audit --out benchmarks/10/regression
+PASS offline evidence audit: benchmark_figures.py
+PASS extracted copies unchanged after validation.
+
+Live current-user MSI upgrade, Windows x64 (separate from administrative image)
+PASS Installed Build 16, 312 files checked before upgrade; detected previous ProductCode, MSI /i /qn /norestart exit 0.
+PASS One registered product, Build 17; all 313 installed files match staged distribution by SHA-256.
+PASS Windows Start menu Rawfold.lnk opened installed process file version 0.1.0.17. English start screen observed with Japanese Windows display language.
+No interactive installer wizard, downgrade or uninstall test.

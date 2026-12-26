@@ -1,4 +1,10 @@
 """Rawfold archive queue. Optional recycling is separate from all codec operations."""
+if __package__:
+    from . import studio_i18n as i18n
+    from .studio_i18n import tr
+else:
+    import studio_i18n as i18n
+    from studio_i18n import tr
 import json, os, sys, tempfile, subprocess, time, struct
 from collections import OrderedDict, Counter
 from functools import lru_cache
@@ -9,9 +15,9 @@ from pathlib import Path
 if __name__=='__main__' and os.name=='nt':
     os.environ.setdefault('QT_QPA_PLATFORM','windows:fontengine=freetype')
 
-from PySide6.QtCore import Qt, QThread, Signal, QTimer, QVariantAnimation, QEasingCurve, QSize, QPoint, QUrl, QThreadPool
+from PySide6.QtCore import QLocale, QSettings, Qt, QThread, Signal, QTimer, QVariantAnimation, QEasingCurve, QSize, QPoint, QUrl, QThreadPool
 from PySide6.QtGui import QFont, QPixmap, QIcon, QColor, QShortcut, QKeySequence, QDesktopServices
-from PySide6.QtWidgets import (QApplication,QWidget,QLabel,QTableWidget,QTableWidgetItem,
+from PySide6.QtWidgets import (QApplication,QMessageBox,QWidget,QLabel,QTableWidget,QTableWidgetItem,
     QHeaderView,QAbstractItemView,QVBoxLayout,QHBoxLayout,QFileDialog,QProgressBar,QSizePolicy,QStackedLayout,
     QDialog,QMenu,QListWidget,QListWidgetItem,QButtonGroup,QScrollArea,QSlider,QCheckBox,QLineEdit,QPlainTextEdit)
 if __package__:
@@ -74,55 +80,51 @@ def engine(bin_dir=None):
     except (ValueError,OSError,subprocess.TimeoutExpired):pass
     return exe,'reference'
 EXE,ISA=engine()
-ACTIONS=[('完整校验','verify'),('还原原片','unpack'),('导出预览','preview')]
-if ISA!='reference':
-    ACTIONS.extend([('标准压缩','pack-balanced'),('高压缩','pack-refine')])
-else:
-    ACTIONS.append(('标准压缩','pack'))
+
 
 def run_one(p,mode,folder,step=lambda _:None,proof=lambda _:None,expected=None):
     raw=mode.startswith('pack')
-    if raw and not is_raw(p):raise ValueError('请添加相机 RAW 原片')
-    if not raw and not is_archive(p):raise ValueError('请添加 .CR2C.JPG 或 .RAWARC.JPG 归档')
-    if linked(p.lstat()):raise ValueError('跳过文件链接')
+    if raw and not is_raw(p):raise ValueError(tr('请添加相机 RAW 原片'))
+    if not raw and not is_archive(p):raise ValueError(tr('请添加 .CR2C.JPG 或 .RAWARC.JPG 归档'))
+    if linked(p.lstat()):raise ValueError(tr('跳过文件链接'))
     verify=mode=='verify'
     target=(folder or p.parent)/target_name(p,mode)
-    if not verify and os.path.lexists(target): raise FileExistsError('同名文件已存在，已跳过')
+    if not verify and os.path.lexists(target): raise FileExistsError(tr('同名文件已存在，已跳过'))
     with tempfile.TemporaryDirectory(dir=None if verify else target.parent) as tmp:
         partial=Path(tmp)/'result'
         if raw:
             if expected is not None and side_snapshot(p)!=expected:
-                raise ValueError('排队期间 XMP 已改变，请重新检查')
+                raise ValueError(tr('排队期间 XMP 已改变，请重新检查'))
             record=encode(EXE,mode,p,partial,step)
             if expected is not None and side_snapshot(p)!=expected:
-                raise ValueError('归档期间 XMP 已改变，请保留原片和边车')
+                raise ValueError(tr('归档期间 XMP 已改变，请保留原片和边车'))
             publish(partial,target)
             if digest(target)!=record['archive_sha256']:
-                raise RuntimeError('归档在发布时发生变化，请保留原片并检查输出。')
+                raise RuntimeError(tr('归档在发布时发生变化，请保留原片并检查输出。'))
             proof(record)
             pct=100*(1-record['archive_B']/(record['source_B']+record.get('xmp_B',0)))
-            return ('逐字节匹配 · '+(f'节省 {pct:.2f}%' if pct>=0 else f'增加 {-pct:.2f}%')),target
+            return (tr('逐字节匹配 · ')+(tr('节省 {0:.2f}%').format(pct) if pct>=0 else tr('增加 {0:.2f}%').format(-pct))),target
         metadata=read_record(p) if mode=='unpack' else None
         if metadata and any(os.path.lexists(side_path(target,s['form'])) for s in metadata['sidecars']):
-            raise FileExistsError('XMP 目标已存在，整组跳过')
+            raise FileExistsError(tr('XMP 目标已存在，整组跳过'))
         # RARC unpack performs native no-replace staging and verifies the
         # DOS flags *after* its final rename. A second rename would change them.
         native=bool(metadata and vault_supported(EXE))
         output=target if native else partial
         args=[EXE,mode,p]+([] if verify else [output])
         r=subprocess.run(args,capture_output=True,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
-        if r.returncode: raise RuntimeError(r.stderr.decode(errors='replace').strip() or '处理失败')
-        if verify:return '内置摘要一致',p
+        if r.returncode: raise RuntimeError(r.stderr.decode(errors='replace').strip() or tr('处理失败'))
+        if verify:return tr('内置摘要一致'),p
         if not native:publish(partial,target)
-        if mode=='preview':return '已导出',target
+        if mode=='preview':return tr('已导出'),target
         if metadata and os.name=='nt':
             if target.stat().st_size!=metadata['source_B'] or digest(target)!=metadata['source_sha256']:
-                raise ValueError('还原文件内容改变，请检查目录')
+                raise ValueError(tr('还原文件内容改变，请检查目录'))
             if any(metadata[k]!=v for k,v in file_times(target).items()):
-                raise ValueError('目标时间改变，请检查目录')
+                raise ValueError(tr('目标时间改变，请检查目录'))
             count=check_sidecars(target,metadata)
-            return '已还原 · 时间与属性一致'+(f' · XMP × {count}' if count else ''),target
-        return '已还原内容 · 无文件时间核验',target
+            return tr('已还原 · 时间与属性一致')+(f' · XMP × {count}' if count else ''),target
+        return tr('已还原内容 · 无文件时间核验'),target
 
 class Queue(QThread):
     update=Signal(int,str,str,bool)
@@ -144,9 +146,9 @@ class Queue(QThread):
                 self.skipped=True
                 break
             if i in self.skip:
-                self.update.emit(i,self.skip[i].replace('将跳过','已跳过'),'',True)
+                self.update.emit(i,self.skip[i].replace(tr('将跳过'),tr('已跳过')),'',True)
                 continue
-            self.update.emit(i,'处理中…','',False)
+            self.update.emit(i,tr('处理中…'),'',False)
             try:
                 t=time.monotonic()
                 directory=child_dir(self.folder,self.subdirs.get(p,Path())) if self.mode!='verify' else None
@@ -159,18 +161,36 @@ class Queue(QThread):
                     self.identities[i]=(before,recycle.try_stamp(out))
                 self.update.emit(i,msg+f'   {time.monotonic()-t:.1f} s',str(out),True)
             except Exception as e:
-                self.update.emit(i,str(e) or '失败','',True)
+                self.update.emit(i,str(e) or tr('失败'),'',True)
 
 # Display strings belong to the app, not the command-line parser.
-TABS={'pack':'归档','unpack':'还原','verify':'校验','preview':'导出预览'}
-PRESETS={
- 'pack-balanced':('标准压缩','处理更快，适合大批量归档。','bolt'),
- 'pack-refine':('高压缩','优先节省空间，处理时间更长。','diamond'),
- 'pack':('标准压缩','旧版核心不保留文件系统信息。','bolt')}
-DETAIL={
- 'verify':('完整校验','还原数据并核对归档内置的 SHA-256。不需要原片，也不会另存文件。'),
- 'unpack':('还原原片','另存原始 RAW。新版归档同时还原创建与修改时间；旧版只恢复文件内容。'),
- 'preview':('导出预览','另存全尺寸机内 JPEG，不含 RAW。请保留原归档。')}
+def configure_language(code):
+    i18n.select(code)
+    global ACTIONS, TABS, PRESETS, DETAIL
+    ACTIONS=[(tr('完整校验'),'verify'),(tr('还原原片'),'unpack'),(tr('导出预览'),'preview')]
+    if ISA!='reference':
+        ACTIONS.extend([(tr('标准压缩'),'pack-balanced'),(tr('高压缩'),'pack-refine')])
+    else:
+        ACTIONS.append((tr('标准压缩'),'pack'))
+    TABS={'pack':tr('归档'),'unpack':tr('还原'),'verify':tr('校验'),'preview':tr('导出预览')}
+    PRESETS={
+     'pack-balanced':(tr('标准压缩'),tr('处理更快，适合大批量归档。'),'bolt'),
+     'pack-refine':(tr('高压缩'),tr('优先节省空间，处理时间更长。'),'diamond'),
+     'pack':(tr('标准压缩'),tr('旧版核心不保留文件系统信息。'),'bolt')}
+    DETAIL={
+     'verify':(tr('完整校验'),tr('还原数据并核对归档内置的 SHA-256。不需要原片，也不会另存文件。')),
+     'unpack':(tr('还原原片'),tr('另存原始 RAW。新版归档同时还原创建与修改时间；旧版只恢复文件内容。')),
+     'preview':(tr('导出预览'),tr('另存全尺寸机内 JPEG，不含 RAW。请保留原归档。'))}
+
+
+def preferred_language():
+    override=os.getenv('RAWFOLD_LANG')
+    saved=QSettings('Rawfold', 'Desktop').value('language')
+    ui=QLocale.system().uiLanguages()
+    return i18n.initial(override if override in ('en','zh') else saved, ui[0] if ui else 'en')
+
+
+configure_language(preferred_language())
 ERRORS=(OSError,ValueError,KeyError,OverflowError,struct.error)
 
 def label(txt='',name='note'):
@@ -255,25 +275,25 @@ class Studio(QWidget):
         self.setup_bar()
         self.scanrow=container('scanrow');root.addWidget(self.scanrow);self.scanrow.hide()
         band=box(self.scanrow,QHBoxLayout,(22,6,18,6),15)
-        self.scantext=label('正在查找 RAW…','plain');band.addWidget(self.scantext)
+        self.scantext=label(tr('正在查找 RAW…'),'plain');band.addWidget(self.scantext)
         self.scanning=QProgressBar();self.scanning.setRange(0,0);self.scanning.setFixedHeight(4)
         self.scanning.setTextVisible(False);band.addWidget(self.scanning,1)
-        band.addWidget(btn('取消扫描',self.cancel_scan,'remove','outline'))
+        band.addWidget(btn(tr('取消扫描'),self.cancel_scan,'remove','outline'))
         self.workspace=container('workspace');root.addWidget(self.workspace,1)
         body=box(self.workspace,QHBoxLayout)
         left=QVBoxLayout();left.setSpacing(0);body.addLayout(left,1)
         self.batchbar=container('batchbar');left.addWidget(self.batchbar)
         self.batchbar.setFixedHeight(56)
         bb=box(self.batchbar,QHBoxLayout,(18,0,14,0),10)
-        self.batchHeading=label('归档队列','filename');bb.addWidget(self.batchHeading)
+        self.batchHeading=label(tr('归档队列'),'filename');bb.addWidget(self.batchHeading)
         self.sourceSummary=Elide('','muted');self.sourceSummary.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
         bb.addWidget(self.sourceSummary,1)
         self.query=QLineEdit();self.query.setObjectName('query')
         self.query.setClearButtonEnabled(True);self.query.setFixedSize(175,30)
-        self.query.setPlaceholderText('查找文件或目录');self.query.setAccessibleName('按名称或目录筛选，仅处理当前显示且勾选的文件')
+        self.query.setPlaceholderText(tr('查找文件或目录'));self.query.setAccessibleName(tr('按名称或目录筛选，仅处理当前显示且勾选的文件'))
         self.query.textChanged.connect(self.filter_issues)
         bb.addWidget(self.query)
-        self.issues=btn('只看问题',self.filter_issues,style='issue');self.issues.setCheckable(True)
+        self.issues=btn(tr('只看问题'),self.filter_issues,style='issue');self.issues.setCheckable(True)
         self.issues.setFixedHeight(31);bb.addWidget(self.issues)
         self.view=container('view');left.addWidget(self.view,1)
         self.rail=container('rail');left.addWidget(self.rail)
@@ -322,7 +342,7 @@ class Studio(QWidget):
 
     def setup_bar(self):
         bar=box(self.header,QHBoxLayout,(30,0,22,0),0)
-        self.returnBatch=btn(' 返回概览',self.show_batch,'left','outline','收起清单，返回本批概览')
+        self.returnBatch=btn(tr(' 返回概览'),self.show_batch,'left','outline',tr('收起清单，返回本批概览'))
         bar.addWidget(self.returnBatch);self.returnBatch.hide()
         self.wordmark=container('wordmark')
         brand=box(self.wordmark,QHBoxLayout,gap=8)
@@ -334,16 +354,16 @@ class Studio(QWidget):
         self.group=QButtonGroup(self)
         for mode,title in TABS.items():
             button=btn(title,lambda checked=False,m=mode:self.change(self.lastPack if m=='pack' else m))
-            button.setCheckable(True);button.setFixedSize(86 if mode=='preview' else 66,32)
+            button.setCheckable(True);button.setFixedSize(max(86 if mode=='preview' else 66,button.fontMetrics().horizontalAdvance(title)+20),32)
             self.group.addButton(button);tabs.addWidget(button);self.nav[mode]=button
         bar.addSpacing(10)
         self.fileActions=container('fileActions')
         edit=box(self.fileActions,QHBoxLayout,gap=6);bar.addWidget(self.fileActions)
-        self.addfolder=btn(' 添加文件夹',self.choose_folder,'folder','outline','添加文件夹   Ctrl+Shift+O',LIGHT,17)
-        self.addbtn=btn(' 添加文件',self.choose,'plus','flat','添加文件   Ctrl+O',LIGHT,17)
+        self.addfolder=btn(tr(' 添加文件夹'),self.choose_folder,'folder','outline',tr('添加文件夹   Ctrl+Shift+O'),LIGHT,17)
+        self.addbtn=btn(tr(' 添加文件'),self.choose,'plus','flat',tr('添加文件   Ctrl+O'),LIGHT,17)
         for b in (self.addfolder,self.addbtn):
             b.setFixedHeight(34);edit.addWidget(b)
-        self.info=btn('',self.settings,'more',tip='导出 JPEG 预览、核验报告和设置',color=LIGHT,side=20)
+        self.info=btn('',self.settings,'more',tip=tr('导出 JPEG 预览、核验报告和设置'),color=LIGHT,side=20)
         self.info.setObjectName('moreMenu');self.info.setFixedSize(36,36)
         bar.addWidget(self.info)
 
@@ -364,13 +384,13 @@ class Studio(QWidget):
         center.addSpacing(22)
         actions=QHBoxLayout();actions.setSpacing(12);center.addLayout(actions)
         actions.addStretch()
-        self.folderPick=btn('添加文件夹',self.choose_folder,'folder','primary','添加文件夹   Ctrl+Shift+O','#20160c',20)
+        self.folderPick=btn(tr('添加文件夹'),self.choose_folder,'folder','primary',tr('添加文件夹   Ctrl+Shift+O'),'#20160c',20)
         self.folderPick.setFixedSize(164,48);actions.addWidget(self.folderPick)
-        self.pick=btn('选择文件',self.choose,'file','secondary','选择多个文件   Ctrl+O',LIGHT,20)
-        self.pick.setFixedSize(136,48);actions.addWidget(self.pick)
+        self.pick=btn(tr('选择文件'),self.choose,'file','secondary',tr('选择多个文件   Ctrl+O'),LIGHT,20)
+        self.pick.setFixedSize(156 if i18n.language()=='en' else 136,48);actions.addWidget(self.pick)
         actions.addStretch()
         center.addSpacing(12)
-        self.include=Tick('包含子文件夹');self.include.setChecked(True)
+        self.include=Tick(tr('包含子文件夹'));self.include.setChecked(True)
         self.include.setFixedHeight(32)
         self.include.toggled.connect(self.set_recursive)
         center.addWidget(self.include,0,Qt.AlignHCenter)
@@ -382,7 +402,7 @@ class Studio(QWidget):
         safe=label();safe.setPixmap(glyph('verify',MINT,20));foot.addWidget(safe)
         self.dropSafety=label('','trust')
         foot.addWidget(self.dropSafety);foot.addStretch()
-        self.trial=btn('试用示例 ',self.example,'arrow','trial','用内置示例体验校验与还原',LIGHT,18)
+        self.trial=btn(tr('试用示例 '),self.example,'arrow','trial',tr('用内置示例体验校验与还原'),LIGHT,18)
         self.trial.setFixedHeight(34)
         self.trial.setLayoutDirection(Qt.RightToLeft)
         self.trial.setVisible(self.example_path().is_file())
@@ -395,17 +415,17 @@ class Studio(QWidget):
         top.addWidget(self.ordinal);top.addSpacing(8);top.addWidget(self.filename,1)
         self.previewStatus=label('','muted');top.addWidget(self.previewStatus)
         top.addSpacing(10)
-        self.loupe=btn('',self.glass_view,'loupe',tip='原位放大镜   P')
+        self.loupe=btn('',self.glass_view,'loupe',tip=tr('原位放大镜   P'))
         self.loupe.setCheckable(True);top.addWidget(self.loupe)
-        self.zoom=btn('100%',self.enlarge,tip='以 100% 查看机内 JPEG   空格')
+        self.zoom=btn('100%',self.enlarge,tip=tr('以 100% 查看机内 JPEG   空格'))
         top.addWidget(self.zoom)
-        self.focusbtn=btn('',self.focus_view,'expand',tip='专注看图   F')
+        self.focusbtn=btn('',self.focus_view,'expand',tip=tr('专注看图   F'))
         self.focusbtn.setCheckable(True);top.addWidget(self.focusbtn)
         self.image=Glass(self.load_full,self.enlarge)
         self.image.setAlignment(Qt.AlignCenter)
         self.image.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Ignored)
         self.image.setMinimumSize(160,122)
-        self.image.setToolTip('按住拖动查看原尺寸局部，双击打开 100% 预览')
+        self.image.setToolTip(tr('按住拖动查看原尺寸局部，双击打开 100% 预览'))
         self.reveal=fade(self.image)
         viewer.addWidget(self.image,1)
         under=QHBoxLayout();under.setSpacing(5);viewer.addLayout(under)
@@ -414,10 +434,10 @@ class Studio(QWidget):
         under.addWidget(self.meta,1)
         self.fileSize=label('','count');under.addWidget(self.fileSize)
         under.addSpacing(8)
-        self.back=btn('',lambda:self.step(-1),'left',tip='上一张   ←',side=19)
-        self.next=btn('',lambda:self.step(1),'right',tip='下一张   →',side=19)
+        self.back=btn('',lambda:self.step(-1),'left',tip=tr('上一张   ←'),side=19)
+        self.next=btn('',lambda:self.step(1),'right',tip=tr('下一张   →'),side=19)
         under.addWidget(self.back);under.addWidget(self.next)
-        self.table=QTableWidget(0,5);self.table.setHorizontalHeaderLabels(['文件与目录','文件大小','状态','格式','XMP'])
+        self.table=QTableWidget(0,5);self.table.setHorizontalHeaderLabels([tr('文件与目录'),tr('文件大小'),tr('状态'),tr('格式'),'XMP'])
         self.table.horizontalHeader().moveSection(3,1)
         self.table.horizontalHeader().moveSection(4,3)
         self.table.setColumnWidth(3,75)
@@ -440,9 +460,9 @@ class Studio(QWidget):
     def setup_rail(self):
         rail=box(self.rail,QVBoxLayout,(12,3,12,5),2)
         toolbar=QHBoxLayout();toolbar.setSpacing(3);rail.addLayout(toolbar)
-        self.single=btn('',lambda:self.switch_view(1),'frame',tip='单张查看')
-        self.gridbtn=btn('',self.grid_view,'grid',tip='接触表   G')
-        self.listbtn=btn('',lambda:self.switch_view(2),'list',tip='文件队列   Ctrl+L')
+        self.single=btn('',lambda:self.switch_view(1),'frame',tip=tr('单张查看'))
+        self.gridbtn=btn('',self.grid_view,'grid',tip=tr('接触表   G'))
+        self.listbtn=btn('',lambda:self.switch_view(2),'list',tip=tr('文件队列   Ctrl+L'))
         for b in (self.single,self.gridbtn,self.listbtn):
             b.setCheckable(True);b.setFixedSize(30,27);toolbar.addWidget(b)
         self.listbtn.setChecked(True)
@@ -451,17 +471,17 @@ class Studio(QWidget):
         self.density=container('density')
         self.density.setSizePolicy(QSizePolicy.Maximum,QSizePolicy.Preferred)
         sizes=box(self.density,QHBoxLayout,gap=9)
-        sizes.addWidget(label('缩略图','muted'))
+        sizes.addWidget(label(tr('缩略图'),'muted'))
         self.scale=QSlider(Qt.Horizontal);self.scale.setObjectName('density')
         self.scale.setRange(0,4);self.scale.setValue(2);self.scale.setFixedWidth(104)
-        self.scale.setAccessibleName('接触表缩略图大小')
+        self.scale.setAccessibleName(tr('接触表缩略图大小'))
         sizes.addWidget(self.scale);toolbar.addWidget(self.density);toolbar.addSpacing(9)
-        self.follow=btn('跟随进度',self.track,'target',tip='跟随正在处理的照片')
+        self.follow=btn(tr('跟随进度'),self.track,'target',tip=tr('跟随正在处理的照片'))
         self.follow.setCheckable(True);self.follow.setChecked(True);self.follow.hide()
         toolbar.addWidget(self.follow)
-        self.removebtn=btn('',self.remove,'remove',tip='从队列移除选中照片   Delete')
+        self.removebtn=btn('',self.remove,'remove',tip=tr('从队列移除选中照片   Delete'))
         toolbar.addWidget(self.removebtn)
-        self.clearbtn=btn('清空队列',self.ask_clear,tip='移出全部项目，不删除磁盘文件')
+        self.clearbtn=btn(tr('清空队列'),self.ask_clear,tip=tr('移出全部项目，不删除磁盘文件'))
         toolbar.addWidget(self.clearbtn)
         self.film=Film();rail.addWidget(self.film)
         self.film.currentRowChanged.connect(self.select)
@@ -489,7 +509,7 @@ class Studio(QWidget):
         self.omitted.setWordWrap(True);s.addWidget(self.omitted)
         self.coverage=container('coverage');s.addWidget(self.coverage)
         checks=box(self.coverage,gap=8);self.checkedRows=[]
-        for name in ('逐字节与 SHA-256','创建与修改时间'):
+        for name in (tr('逐字节与 SHA-256'),tr('创建与修改时间')):
             row=QHBoxLayout();checks.addLayout(row)
             item=label();item.setFixedWidth(22);row.addWidget(item)
             row.addWidget(label(name,'plain'));row.addStretch()
@@ -498,7 +518,7 @@ class Studio(QWidget):
         self.results=container('results');r=box(self.results,gap=5);s.addWidget(self.results)
         metric=QHBoxLayout();r.addLayout(metric)
         self.savings=label('','metric');metric.addWidget(self.savings);metric.addStretch()
-        self.ratioTitle=label('空间节省','note');metric.addWidget(self.ratioTitle)
+        self.ratioTitle=label(tr('空间节省'),'note');metric.addWidget(self.ratioTitle)
         self.reduction=label('','note');r.addWidget(self.reduction)
         self.bars=SizeBars();r.addWidget(self.bars);r.addSpacing(6);r.addWidget(line())
 
@@ -506,7 +526,7 @@ class Studio(QWidget):
         self.batchHint=label('','note')
         self.batchHint.setWordWrap(True);c.addWidget(self.batchHint)
         self.choices=container('choices');options=box(self.choices,gap=7);c.addWidget(self.choices)
-        title=QHBoxLayout();options.addLayout(title);self.presetTitle=label('压缩级别','section');title.addWidget(self.presetTitle);title.addStretch()
+        title=QHBoxLayout();options.addLayout(title);self.presetTitle=label(tr('压缩级别'),'section');title.addWidget(self.presetTitle);title.addStretch()
         segments=container('selectors');segments.setFixedHeight(40)
         row=box(segments,QHBoxLayout,(4,4,4,4),3);options.addWidget(segments);self.cards={}
         for mode in PRESETS:
@@ -518,10 +538,10 @@ class Studio(QWidget):
         self.description=label('','note');options.addWidget(self.description)
         self.detail=label('','plain');self.detail.setWordWrap(True);c.addWidget(self.detail)
         self.location=container('location');d=box(self.location,gap=9)
-        loc=QHBoxLayout();d.addLayout(loc);loc.addWidget(label('保存到','section'));loc.addStretch()
-        self.samePlace=Tick('原文件旁');self.samePlace.setToolTip('明确允许写在各原文件旁边，不覆盖现有文件')
+        loc=QHBoxLayout();d.addLayout(loc);loc.addWidget(label(tr('保存到'),'section'));loc.addStretch()
+        self.samePlace=Tick(tr('原文件旁'));self.samePlace.setToolTip(tr('明确允许写在各原文件旁边，不覆盖现有文件'))
         self.samePlace.clicked.connect(self.place_near);loc.addWidget(self.samePlace)
-        self.where=btn('  选择目标文件夹…',self.change_dest,'folder','destination',color='#ffc081',side=18)
+        self.where=btn(tr('  选择目标文件夹…'),self.change_dest,'folder','destination',color='#ffc081',side=18)
         self.where.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Fixed);self.where.setMinimumWidth(0);self.where.setFixedHeight(41)
         d.addWidget(self.where);c.insertWidget(0,self.location)
         self.diskLine=label('','note');self.diskLine.setWordWrap(True);d.addWidget(self.diskLine)
@@ -541,16 +561,16 @@ class Studio(QWidget):
         g.addSpacing(3);g.addWidget(line());g.addSpacing(7)
         head=QHBoxLayout();g.addLayout(head)
         guard=label();guard.setPixmap(glyph('verify',MINT,18));head.addWidget(guard)
-        head.addSpacing(8);head.addWidget(label('逐张还原验证','section'));head.addStretch()
-        head.addWidget(label('始终开启','pass'))
-        txt=label('还原后核对每个字节、SHA-256、文件时间及属性。验证通过才保存。' if self.fsEnabled else
-                  '此核心只校验文件内容，不保存文件时间。','note')
+        head.addSpacing(8);head.addWidget(label(tr('逐张还原验证'),'section'));head.addStretch()
+        head.addWidget(label(tr('始终开启'),'pass'))
+        txt=label(tr('还原后核对每个字节、SHA-256、文件时间及属性。验证通过才保存。') if self.fsEnabled else
+                  tr('此核心只校验文件内容，不保存文件时间。'),'note')
         txt.setWordWrap(True);g.addWidget(txt)
         self.steps=container('steps');t=box(self.steps,gap=9);s.addWidget(self.steps)
         self.currentJob=Elide('','filename');self.currentJob.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
         t.addWidget(self.currentJob);t.addWidget(line())
         self.checkpoints=[]
-        for txt in ('编码并写入暂存文件','独立还原 RAW','核对字节、摘要与文件信息'):
+        for txt in (tr('编码并写入暂存文件'),tr('独立还原 RAW'),tr('核对字节、摘要与文件信息')):
             row=QHBoxLayout();t.addLayout(row);bullet=label();bullet.setFixedWidth(23)
             name=label(txt,'plain');row.addWidget(bullet);row.addWidget(name);row.addStretch()
             self.checkpoints.append((bullet,name))
@@ -565,9 +585,9 @@ class Studio(QWidget):
         self.fileClock=label('','note');self.fileClock.setWordWrap(True);panel.addWidget(self.fileClock)
         self.hashBox=container('proof');hb=box(self.hashBox,QVBoxLayout,(12,10,12,9),6)
         z=QHBoxLayout();hb.addLayout(z);z.addWidget(label('SHA-256','section'));z.addStretch()
-        self.hashMatch=label('一致','pass');z.addWidget(self.hashMatch)
+        self.hashMatch=label(tr('一致'),'pass');z.addWidget(self.hashMatch)
         self.digests=[]
-        for name in ('原片','还原'):
+        for name in (tr('原片'),tr('还原')):
             row=QHBoxLayout();hb.addLayout(row);row.addWidget(label(name,'muted'));row.addSpacing(13)
             val=label('','hash');val.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
             row.addWidget(val,1);self.digests.append(val)
@@ -575,29 +595,29 @@ class Studio(QWidget):
         self.photoInfo=container('photoInfo');inf=box(self.photoInfo,gap=9);s.addWidget(self.photoInfo)
         inf.addWidget(line());inf.addSpacing(4)
         self.scope=Scope();inf.addWidget(self.scope)
-        self.scope.setToolTip('基于机内 JPEG 的 RGB 分布，非 RAW 测光数据')
+        self.scope.setToolTip(tr('基于机内 JPEG 的 RGB 分布，非 RAW 测光数据'))
         self.shotInfo=container('shotInfo');inf.addWidget(self.shotInfo)
         info=box(self.shotInfo,QVBoxLayout,(0,3,0,0),5)
         self.shotValues=[]
-        for name in ('相机','镜头'):
+        for name in (tr('相机'),tr('镜头')):
             row=QHBoxLayout();row.setSpacing(14);info.addLayout(row)
             row.addWidget(label(name,'muted'))
             value=Elide('','plain');value.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
             value.setAccessibleName(name);row.addWidget(value,1);self.shotValues.append(value)
         info.addSpacing(1)
         settings=QHBoxLayout();settings.setSpacing(6);info.addLayout(settings)
-        for name in ('焦距','光圈','快门','ISO'):
+        for name in (tr('焦距'),tr('光圈'),tr('快门'),'ISO'):
             col=QVBoxLayout();col.setSpacing(1);settings.addLayout(col)
             col.addWidget(label(name,'count'))
             value=label('','plain');value.setAccessibleName(name)
             col.addWidget(value);self.shotValues.append(value)
             if name!='ISO':settings.addStretch()
-        self.noExif=label('未读取到拍摄信息','muted');inf.addWidget(self.noExif)
+        self.noExif=label(tr('未读取到拍摄信息'),'muted');inf.addWidget(self.noExif)
         self.show_shot(Shot())
         self.scroll.verticalScrollBar().rangeChanged.connect(self.update_caption)
         s.addStretch()
         self.bottom=container('bottom')
-        self.summary=Elide('','section');self.counter=label('就绪','note')
+        self.summary=Elide('','section');self.counter=label(tr('就绪'),'note')
         self.progress=QProgressBar();self.progress.setTextVisible(False);self.progress.setFixedHeight(5)
         self.progress.setRange(0,1000);self.progress.setValue(0)
         self.slide=QVariantAnimation(self);self.slide.setDuration(190)
@@ -605,20 +625,20 @@ class Studio(QWidget):
         self.slide.valueChanged.connect(lambda x:self.progress.setValue(int(x)))
         self.status=label('','note');self.status.setWordWrap(True)
         self.status.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
-        self.useOutputs=btn(' 校验归档',self.open_results,'verify','outline',color=MINT,side=17)
+        self.useOutputs=btn(tr(' 校验归档'),self.open_results,'verify','outline',color=MINT,side=17)
         self.useOutputs.setFixedHeight(34)
-        self.go=btn(' 开始归档',self.start,style='go');self.go.setMinimumWidth(151)
+        self.go=btn(tr(' 开始归档'),self.start,style='go');self.go.setMinimumWidth(151)
         self.go.setSizePolicy(QSizePolicy.Minimum,QSizePolicy.Fixed)
         self.go.setFixedHeight(44)
-        self.reportBtn=btn(' 导出核验报告',self.export_dialog,'report','outline',tip='另存本批逐张比对记录（JSON）')
+        self.reportBtn=btn(tr(' 导出核验报告'),self.export_dialog,'report','outline',tip=tr('另存本批逐张比对记录（JSON）'))
         self.reportBtn.setFixedHeight(34)
-        self.failures=btn('转到未完成项',self.jump_failure,'next','jump','在列表中选中下一张未完成的照片','#ffa180')
+        self.failures=btn(tr('转到未完成项'),self.jump_failure,'next','jump',tr('在列表中选中下一张未完成的照片'),'#ffa180')
         self.failures.hide()
         self.device=container('device')
         bottom=box(self.device,QHBoxLayout,gap=6);bottom.addStretch()
         chip=label();chip.setPixmap(glyph('chip','#929aa5',14));bottom.addWidget(chip)
-        device={'vnni':'AVX-512 VNNI','avx2':'AVX2','portable':'CPU','reference':'兼容核心'}[ISA]
-        bottom.addWidget(label('本地处理  ·  '+device,'chip'));bottom.addStretch()
+        device={'vnni':'AVX-512 VNNI','avx2':'AVX2','portable':'CPU','reference':tr('兼容核心')}[ISA]
+        bottom.addWidget(label(tr('本地处理  ·  ')+device,'chip'));bottom.addStretch()
         self.set_dest(None,chosen=False)
 
     def setup_workspace(self,root,body,left,bb):
@@ -627,57 +647,57 @@ class Studio(QWidget):
         self.sourceRail=container('sourceRail')
         rail=box(self.sourceRail,gap=6)
         title=QHBoxLayout();rail.addLayout(title)
-        title.addWidget(label('来源','section'));title.addStretch()
+        title.addWidget(label(tr('来源'),'section'));title.addStretch()
         self.sourceCount=label('','muted');title.addWidget(self.sourceCount)
         self.sources=QListWidget();self.sources.setObjectName('sources')
         self.sources.setIconSize(QSize(16,16));self.sources.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.sources.setTextElideMode(Qt.ElideMiddle);self.sources.setAccessibleName('仅处理此来源内的勾选项')
+        self.sources.setTextElideMode(Qt.ElideMiddle);self.sources.setAccessibleName(tr('仅处理此来源内的勾选项'))
         self.sources.currentRowChanged.connect(self.filter_source)
         rail.addWidget(self.sources);rail.addWidget(line())
         self.config.layout().insertWidget(0,self.sourceRail)
-        self.sourceMenu=btn('全部来源',self.pick_source,'down','sourceMenu','选择来源，限定处理范围')
+        self.sourceMenu=btn(tr('全部来源'),self.pick_source,'down','sourceMenu',tr('选择来源，限定处理范围'))
         self.sourceMenu.setLayoutDirection(Qt.RightToLeft)
         self.batchHeading.hide();bb.insertWidget(0,self.sourceMenu)
-        self.details=btn('',self.update_scope,'info',tip='拍摄信息与预览直方图')
+        self.details=btn('',self.update_scope,'info',tip=tr('拍摄信息与预览直方图'))
         self.details.setCheckable(True);self.details.setChecked(True)
-        self.queueMenu=btn('•••',self.queue_actions,tip='移出项目、清空队列或重做任务')
+        self.queueMenu=btn('•••',self.queue_actions,tip=tr('移出项目、清空队列或重做任务'))
         self.queueMenu.setFixedSize(35,32)
         for b in (self.follow,self.listbtn,self.gridbtn,self.single,self.details,self.queueMenu):bb.addWidget(b)
-        self.single.setToolTip('单张查看   ·   Esc 返回')
-        self.table.setAccessibleName('文件与归档状态。X 切换勾选，Shift 点击勾选一段。')
-        self.nav['pack'].setToolTip('添加原片并无损归档')
+        self.single.setToolTip(tr('单张查看   ·   Esc 返回'))
+        self.table.setAccessibleName(tr('文件与归档状态。X 切换勾选，Shift 点击勾选一段。'))
+        self.nav['pack'].setToolTip(tr('添加原片并无损归档'))
         self.noMatches=container('none')
         blank=box(self.noMatches);blank.addStretch()
-        blank.addWidget(label('没有符合条件的照片','title'),0,Qt.AlignCenter)
-        self.unfilter=btn('清除筛选',self.reset_filter,'reset','outline')
+        blank.addWidget(label(tr('没有符合条件的照片'),'title'),0,Qt.AlignCenter)
+        self.unfilter=btn(tr('清除筛选'),self.reset_filter,'reset','outline')
         blank.addSpacing(16);blank.addWidget(self.unfilter,0,Qt.AlignCenter);blank.addStretch()
         left.insertWidget(1,self.noMatches,1);self.noMatches.hide()
         self.pickbar=container('pickbar');self.pickbar.setFixedHeight(49);left.addWidget(self.pickbar)
         picks=box(self.pickbar,QHBoxLayout,(18,0,16,0),12)
-        self.markAll=Tick('全选');self.markAll.clicked.connect(self.mark_visible)
-        self.markAll.setToolTip('仅切换当前可见照片。Ctrl+A 全选，Ctrl+Shift+A 取消')
-        self.markedOnly=btn('仅看勾选',self.filter_issues,tip='只显示已勾选照片')
+        self.markAll=Tick(tr('全选'));self.markAll.clicked.connect(self.mark_visible)
+        self.markAll.setToolTip(tr('仅切换当前可见照片。Ctrl+A 全选，Ctrl+Shift+A 取消'))
+        self.markedOnly=btn(tr('仅看勾选'),self.filter_issues,tip=tr('只显示已勾选照片'))
         self.markedOnly.setCheckable(True)
-        self.selectOne=btn('勾选本张',self.toggle_mark,'tick',tip='切换当前照片的勾选   X')
+        self.selectOne=btn(tr('勾选本张'),self.toggle_mark,'tick',tip=tr('切换当前照片的勾选   X'))
         self.selectOne.setCheckable(True)
         self.count.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
         for b in (self.markAll,self.selectOne,self.markedOnly):picks.addWidget(b)
         picks.addWidget(self.count,1)
-        self.resetView=btn('清除筛选',self.reset_filter,'reset','link')
+        self.resetView=btn(tr('清除筛选'),self.reset_filter,'reset','link')
         picks.addWidget(self.resetView)
         self.scale.setFixedWidth(96);picks.addWidget(self.density)
         self.typesLine=Elide('','muted')
         self.typesLine.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
         self.typesLine.setAlignment(Qt.AlignRight|Qt.AlignVCenter)
         picks.addWidget(self.typesLine,1)
-        self.device.setToolTip('全部处理均在本机完成');picks.addWidget(self.device)
+        self.device.setToolTip(tr('全部处理均在本机完成'));picks.addWidget(self.device)
         self.banner=container('verdict')
         summary=box(self.banner,gap=9)
         self.verdict=label('','verdict');summary.addWidget(self.verdict)
         self.verdictNote=label('','note');self.verdictNote.setWordWrap(True);summary.addWidget(self.verdictNote)
         self.scroll.widget().layout().insertWidget(1,self.banner)
-        self.showProof=btn(' 单张凭证',self.inspect_proof,'verify','outline')
-        self.locate=btn(' 定位原片',self.locate_original,'folder','outline')
+        self.showProof=btn(tr(' 单张凭证'),self.inspect_proof,'verify','outline')
+        self.locate=btn(tr(' 定位原片'),self.locate_original,'folder','outline')
         self.selectedProof.layout().addWidget(self.locate)
         self.selectedProof.layout().addWidget(self.showProof)
         left.insertWidget(1,self.omitted)
@@ -691,10 +711,10 @@ class Studio(QWidget):
         live.addWidget(self.summary);live.addWidget(self.progress);live.addWidget(self.counter)
         live.addWidget(self.status)
         self.status.setWordWrap(True)
-        self.finishAction=btn(' 打开目录',self.next_task,'folder','primary',color='#25180e')
+        self.finishAction=btn(tr(' 打开目录'),self.next_task,'folder','primary',color='#25180e')
         self.finishAction.setFixedHeight(43)
-        self.nextBatch=btn('下一批',self.start_over,'plus','outline')
-        self.resume=btn('返回队列',self.retry,'reset','outline')
+        self.nextBatch=btn(tr('下一批'),self.start_over,'plus','outline')
+        self.resume=btn(tr('返回队列'),self.retry,'reset','outline')
         self.afterActions=container('afterActions')
         aft=box(self.afterActions,QHBoxLayout,gap=7)
         aft.addWidget(self.resume,1);aft.addWidget(self.nextBatch,1)
@@ -703,14 +723,14 @@ class Studio(QWidget):
         actions.addWidget(self.reportBtn,1);actions.addWidget(self.useOutputs,1)
         self.destinationReceipt=container('destinationReceipt')
         to=box(self.destinationReceipt,gap=4)
-        to.addWidget(label('当前归档位置','muted'))
+        to.addWidget(label(tr('当前归档位置'),'muted'))
         self.receiptFolder=Elide('','plain');self.receiptName=Elide('','pass')
         for row in (self.receiptFolder,self.receiptName):
             row.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred);to.addWidget(row)
         self.destinationReceipt.hide()
         for w in (self.failures,self.saveActions,self.afterActions,self.destinationReceipt,self.finishAction,self.go):dock.addWidget(w)
         self.clearbtn.hide();self.removebtn.hide()
-        self.removebtn.setToolTip('从队列移除当前项，不删除原片')
+        self.removebtn.setToolTip(tr('从队列移除当前项，不删除原片'))
         self.rail.layout().setContentsMargins(14,0,15,2)
         self.clearbtn.setObjectName('clearBatch');self.removebtn.setObjectName('clearBatch')
 
@@ -826,12 +846,12 @@ class Studio(QWidget):
         self.saveActions.setVisible(complete)
         self.afterActions.setVisible(finished)
         other=len(self.paths)-len(self.jobRows or ())
-        self.resume.setText('返回队列' if not other else f'返回队列 +{other:,}')
-        self.resume.setToolTip('返回全部照片并重新检查，不会自动执行操作。')
+        self.resume.setText(tr('返回队列') if not other else tr('返回队列 +{0:,}').format(other))
+        self.resume.setToolTip(tr('返回全部照片并重新检查，不会自动执行操作。'))
         self.finishAction.setVisible(finished and bool(self.outputs))
         mode=self.action.currentData()
-        self.finishAction.setText(' 还原原片…' if mode=='verify' else ' 打开还原目录' if mode=='unpack' else
-                                  ' 打开导出目录' if mode=='preview' else ' 打开归档目录')
+        self.finishAction.setText(tr(' 还原原片…') if mode=='verify' else tr(' 打开还原目录') if mode=='unpack' else
+                                  tr(' 打开导出目录') if mode=='preview' else tr(' 打开归档目录'))
         self.finishAction.setIcon(icon('unpack' if mode=='verify' else 'folder','#25180e'))
         self.go.setVisible(not finished)
         self.progress.setVisible(busy)
@@ -855,7 +875,7 @@ class Studio(QWidget):
         self.issues.setMaximumWidth(100 if narrow else 150)
         self.issues.setVisible(bool(self.problems) and not busy)
         self.query.setFixedWidth(119 if narrow else 174)
-        self.clearbtn.setToolTip('移出整个队列，不删除文件')
+        self.clearbtn.setToolTip(tr('移出整个队列，不删除文件'))
         self.table.setColumnWidth(2,139 if narrow else min(270,int(self.width()*.19)))
         self.table.setColumnWidth(1,85 if narrow else 105)
         self.table.setColumnHidden(3,self.width()<1140)
@@ -878,16 +898,16 @@ class Studio(QWidget):
     def refresh_totals(self):
         formats=self.sourceCounts
         if self.filtered() or self.jobRows is not None:
-            formats=Counter(self.paths[i].suffix[1:].upper() if is_raw(self.paths[i]) else '归档' for i in self.filteredRows if i<len(self.paths))
+            formats=Counter(self.paths[i].suffix[1:].upper() if is_raw(self.paths[i]) else tr('归档') for i in self.filteredRows if i<len(self.paths))
         self.typesLine.setText('   '.join(f'{k}  {v:,}' for k,v in formats.items()))
         self.sources.setEnabled(not self.worker and not self.scan)
         current=self.source_label(self.scopeKey)
         self.sourceMenu.setText(' '+self.sourceMenu.fontMetrics().elidedText(current,Qt.ElideMiddle,92 if self.width()<1090 else 168)+'  ')
-        self.sourceMenu.setToolTip(self.sourceMenu.text().strip()+' · 选择处理来源')
+        self.sourceMenu.setToolTip(self.sourceMenu.text().strip()+tr(' · 选择处理来源'))
         self.resetView.setVisible(not self.worker and self.filtered() and self.noMatches.isHidden())
 
     def source_label(self,key):
-        if key is None:return '全部来源' if len(self.sourceData)>2 else '全部照片' if self.action.currentData().startswith('pack') else '全部归档'
+        if key is None:return tr('全部来源') if len(self.sourceData)>2 else tr('全部照片') if self.action.currentData().startswith('pack') else tr('全部归档')
         for root,alias in self.roots.items():
             if str(alias)==key:
                 parent=root.parent.name or root.drive
@@ -898,20 +918,20 @@ class Studio(QWidget):
         roots=Counter();self.sourceCounts=Counter()
         for p in self.paths:
             roots[self.origin(p)]+=1
-            self.sourceCounts[p.suffix[1:].upper() if is_raw(p) else '归档']+=1
+            self.sourceCounts[p.suffix[1:].upper() if is_raw(p) else tr('归档')]+=1
         self.sources.blockSignals(True);self.sources.clear()
         self.sourceData=[None,*roots]
-        self.sourceCount.setText(f'{len(roots)} 处')
-        allTitle='全部照片' if self.action.currentData().startswith('pack') else '全部归档'
+        self.sourceCount.setText(tr('{0} 处').format(len(roots)))
+        allTitle=tr('全部照片') if self.action.currentData().startswith('pack') else tr('全部归档')
         for key in self.sourceData:
             name=allTitle if key is None else key
             k=len(self.paths) if key is None else roots[key]
             if key is not None:
                 name=self.source_label(key)
-                if key not in ('单独添加',name):name+='   →   '+key
+                if key not in (tr('单独添加'),name):name+='   →   '+key
             caption=self.sources.fontMetrics().elidedText(name,Qt.ElideMiddle,175)
             item=QListWidgetItem(icon('grid' if key is None else 'folder',DIM),f' {caption}    {k:,}')
-            item.setToolTip(f'{name}   ·   {k:,} 张')
+            item.setToolTip(tr('{0}   ·   {1:,} 张').format(name, k))
             self.sources.addItem(item)
         self.sources.setFixedHeight(34*min(4,len(self.sourceData))+2)
         self.sources.setCurrentRow(0);self.sources.blockSignals(False)
@@ -921,7 +941,7 @@ class Studio(QWidget):
 
     def origin(self,p):
         parts=self.rel.get(p,Path()).parts
-        return parts[0] if parts else '单独添加'
+        return parts[0] if parts else tr('单独添加')
 
     def pick_source(self):
         menu=QMenu(self)
@@ -952,10 +972,10 @@ class Studio(QWidget):
 
     def show_verdict(self,n,total):
         missed=total-n
-        self.verdict.setText(f'{n:,} 张已验证'+(f'，{missed:,} 张未归档' if missed else ''))
+        self.verdict.setText(tr('{0:,} 张已验证').format(n)+(tr('，{0:,} 张未归档').format(missed) if missed else ''))
         self.verdict.setStyleSheet('border:0;color:'+('#ffc18a' if missed else MINT))
         xmp=self.lastReport['xmp_checked']
-        self.verdictNote.setText(f'已校验 {xmp} 份 XMP' if xmp else '独立还原核对完成' if n==total else '请保留未完成项的原片与边车。')
+        self.verdictNote.setText(tr('已校验 {0} 份 XMP').format(xmp) if xmp else tr('独立还原核对完成') if n==total else tr('请保留未完成项的原片与边车。'))
         self.refresh_totals()
         if missed:
             self.switch_view(2)
@@ -967,7 +987,7 @@ class Studio(QWidget):
                 self.select(min(self.problems));self.table.scrollToTop()
             else:
                 self.issues.setChecked(True);self.filter_issues()
-            self.status.setText('请保留未归档的原片和边车');self.status.show()
+            self.status.setText(tr('请保留未归档的原片和边车'));self.status.show()
         else:
             self.switch_view(2);self.table.scrollToTop();self.select(self.jobRows[0])
 
@@ -982,7 +1002,7 @@ class Studio(QWidget):
         dest=self.folder/relative if self.folder else path.parent
         try:name=target_name(path,self.action.currentData())
         except (ValueError,OSError):return
-        self.destSample.setText(('输出  ' if len(self.readyRows)==1 else '示例  ')+str(relative/name if self.folder else Path(name)))
+        self.destSample.setText((tr('输出  ') if len(self.readyRows)==1 else tr('示例  '))+str(relative/name if self.folder else Path(name)))
         self.destSample.setToolTip(str(dest/name))
         self.destSample.show()
 
@@ -1002,46 +1022,46 @@ class Studio(QWidget):
         self.proofTitle.setText(self.display_path(path))
         self.show_destination(i)
         if self.completedMode in ('unpack','preview') and i in self.outputs:
-            self.delivered.setText('本张保存至  '+str(self.outputs[i].parent))
+            self.delivered.setText(tr('本张保存至  ')+str(self.outputs[i].parent))
         mode=self.action.currentData()
         self.stored.setVisible(mode in ('unpack','verify') and is_archive(path))
         if not self.stored.isHidden():
             ok=i in self.outputs
-            self.storedHeading.setText('原始文件信息   ·   '+('已核验' if ok else '待校验'))
+            self.storedHeading.setText(tr('原始文件信息   ·   ')+(tr('已核验') if ok else tr('待校验')))
             self.storedName.setText(path.name)
             try:
                 data=read_record(path)
                 if data:
                     self.storedName.setText(data['filename']+(f"    ·    XMP × {len(data['sidecars'])}" if data['sidecars'] else ""))
                     flags=data['attributes']
-                    self.storedTimes.setText(data['codec']+'\n创建   '+display_time(data['created'])+
-                                             '\n修改   '+display_time(data['modified'])+
-                                             '\n只读   '+('是' if flags&1 else '否')+
-                                             '       存档位   '+('是' if flags&32 else '否')+
-                                             '\n隐藏   '+('是' if flags&2 else '否')+'       非索引   '+('是' if flags&8192 else '否'))
+                    self.storedTimes.setText(data['codec']+tr('\n创建   ')+display_time(data['created'])+
+                                             tr('\n修改   ')+display_time(data['modified'])+
+                                             tr('\n只读   ')+(tr('是') if flags&1 else tr('否'))+
+                                             tr('       存档位   ')+(tr('是') if flags&32 else tr('否'))+
+                                             tr('\n隐藏   ')+(tr('是') if flags&2 else tr('否'))+tr('       非索引   ')+(tr('是') if flags&8192 else tr('否')))
                 else:
-                    self.storedHeading.setText('原始文件信息')
-                    self.storedTimes.setText('未找到文件时间记录。旧版归档仅还原内容。')
+                    self.storedHeading.setText(tr('原始文件信息'))
+                    self.storedTimes.setText(tr('未找到文件时间记录。旧版归档仅还原内容。'))
             except (OSError,ValueError,OverflowError,struct.error):
-                self.storedHeading.setText('无法读取文件信息')
-                self.storedTimes.setText('请先校验归档。')
+                self.storedHeading.setText(tr('无法读取文件信息'))
+                self.storedTimes.setText(tr('请先校验归档。'))
         self.hashBox.setVisible(bool(rec) and self.height()>=795)
         meta=rec.get('filesystem') if rec else None
         self.fileClock.setVisible(bool(rec))
         if meta:
-            self.fileClock.setText(meta['codec']+'   ·   时间与基本属性一致'+(f"   ·   XMP × {len(meta['sidecars'])}" if meta.get('sidecars') else ''))
-            self.fileClock.setToolTip('创建  '+display_time(meta['created'])+'\n修改  '+display_time(meta['modified']))
-        else:self.fileClock.setText('旧版：未核验文件时间')
-        self.proofState.setText('完全匹配' if rec else '')
+            self.fileClock.setText(meta['codec']+tr('   ·   时间与基本属性一致')+(f"   ·   XMP × {len(meta['sidecars'])}" if meta.get('sidecars') else ''))
+            self.fileClock.setToolTip(tr('创建  ')+display_time(meta['created'])+tr('\n修改  ')+display_time(meta['modified']))
+        else:self.fileClock.setText(tr('旧版：未核验文件时间'))
+        self.proofState.setText(tr('完全匹配') if rec else '')
         self.fileStat.setVisible(bool(rec) and self.totals.isHidden())
         if not rec:
             result=self.table.item(i,2).text()
             self.proofBytes.setToolTip(result);self.proofBytes.setText(result[:120]);return
         self.proofBytes.setToolTip('')
-        self.proofBytes.setText(f"原片与还原文件均为 {rec['source_B']:,} 字节")
+        self.proofBytes.setText(tr('原片与还原文件均为 {0:,} 字节').format(rec['source_B']))
         pct=100*(1-rec['archive_B']/(rec['source_B']+rec.get('xmp_B',0)))
-        diff=('节省' if pct>=0 else '增加')+f' {abs(pct):.2f}%'
-        self.fileStat.setText(f"归档  {rec['archive_B']/1e6:.2f} MB    ·    {diff}")
+        diff=(tr('节省') if pct>=0 else tr('增加'))+f' {abs(pct):.2f}%'
+        self.fileStat.setText(tr('归档  {0:.2f} MB    ·    {1}').format(rec['archive_B']/1e6, diff))
         for key,item in zip(('source_sha256','restored_sha256'),self.digests):
             value=rec[key];item.setToolTip(value)
             item.setText(value[:14]+'…'+value[-9:])
@@ -1050,31 +1070,31 @@ class Studio(QWidget):
         i=self.table.currentRow()
         record=self.proofs.get(i)
         if not record:return
-        panel=QDialog(self);panel.setWindowTitle('独立还原比对');panel.setFixedWidth(628)
+        panel=QDialog(self);panel.setWindowTitle(tr('独立还原比对'));panel.setFixedWidth(628)
         layout=box(panel,QVBoxLayout,(24,21,24,22),10)
-        layout.addWidget(label('逐字节相同，SHA-256 一致','passTitle'))
+        layout.addWidget(label(tr('逐字节相同，SHA-256 一致'),'passTitle'))
         name=Elide(self.paths[i].name,'filename');layout.addWidget(name)
         name.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
-        layout.addWidget(label('归档时的验证记录   ·   '+record['verified_at'],'note'))
+        layout.addWidget(label(tr('归档时的验证记录   ·   ')+record['verified_at'],'note'))
         meta=record.get('filesystem')
         if meta:
             layout.addWidget(line())
-            for title,key in [('创建时间','created'),('修改时间','modified'),('访问快照','accessed')]:
+            for title,key in [(tr('创建时间'),'created'),(tr('修改时间'),'modified'),(tr('访问快照'),'accessed')]:
                 layout.addWidget(label(f'{title}     '+display_time(meta[key]),'plain'))
-            layout.addWidget(label(meta['codec']+'   ·   已核对创建与修改时间及只读、隐藏、存档、非索引位。','note'))
+            layout.addWidget(label(meta['codec']+tr('   ·   已核对创建与修改时间及只读、隐藏、存档、非索引位。'),'note'))
             for m in meta.get('sidecars',[]):
-                badge=Elide("XMP  ·  "+m['filename']+f"   {m['source_B']:,} B   ·   内容与时间一致",'pass')
-                badge.setToolTip(m['source_sha256']+'\n创建   '+display_time(m['created'])+'\n修改   '+display_time(m['modified']));layout.addWidget(badge)
-        for caption,field in [('原片','source'),('独立还原','restored'),('归档','archive')]:
+                badge=Elide("XMP  ·  "+m['filename']+tr('   {0:,} B   ·   内容与时间一致').format(m['source_B']),'pass')
+                badge.setToolTip(m['source_sha256']+tr('\n创建   ')+display_time(m['created'])+tr('\n修改   ')+display_time(m['modified']));layout.addWidget(badge)
+        for caption,field in [(tr('原片'),'source'),(tr('独立还原'),'restored'),(tr('归档'),'archive')]:
             layout.addWidget(line())
             layout.addWidget(label(f"{caption}    {record[field+'_B']:,} B    ·    SHA-256",'plain'))
             val=label(record[field+'_sha256'],'hash')
             val.setTextInteractionFlags(Qt.TextSelectableByMouse|Qt.TextSelectableByKeyboard)
             layout.addWidget(val)
         buttons=QHBoxLayout();layout.addLayout(buttons)
-        buttons.addWidget(btn('复制本张记录',lambda:QApplication.clipboard().setText(
+        buttons.addWidget(btn(tr('复制本张记录'),lambda:QApplication.clipboard().setText(
             json.dumps(record,indent=2,ensure_ascii=False)),'copy','outline'))
-        buttons.addStretch();buttons.addWidget(btn('完成',panel.accept,style='primary'))
+        buttons.addStretch();buttons.addWidget(btn(tr('完成'),panel.accept,style='primary'))
         panel.exec();panel.deleteLater()
 
     def snapshot_report(self):
@@ -1089,25 +1109,25 @@ class Studio(QWidget):
                              times_checked=sum('filesystem' in v for v in self.proofs.values()),files=rows)
 
     def export_report(self,target):
-        if self.worker or not self.lastReport:raise ValueError('尚无完整记录')
+        if self.worker or not self.lastReport:raise ValueError(tr('尚无完整记录'))
         with Path(target).open('x',encoding='utf-8') as f:
             json.dump(self.lastReport,f,indent=2,ensure_ascii=False)
 
     def export_dialog(self):
-        name,_=QFileDialog.getSaveFileName(self,'另存核验报告','Rawfold-'+time.strftime('%Y%m%d-%H%M%S')+'.json',
+        name,_=QFileDialog.getSaveFileName(self,tr('另存核验报告'),'Rawfold-'+time.strftime('%Y%m%d-%H%M%S')+'.json',
                                           'JSON (*.json)',options=QFileDialog.DontConfirmOverwrite)
         if not name:return
-        try:self.export_report(name);msg='已导出核验报告。'
-        except FileExistsError:msg='同名文件已存在，请换一个文件名。'
-        except (OSError,ValueError):msg='无法保存报告，请检查目录。'
+        try:self.export_report(name);msg=tr('已导出核验报告。')
+        except FileExistsError:msg=tr('同名文件已存在，请换一个文件名。')
+        except (OSError,ValueError):msg=tr('无法保存报告，请检查目录。')
         if self.bottom.isVisible():
             self.taskLine.show();self.status.setText(msg);self.status.show()
         else:
             from PySide6.QtWidgets import QMessageBox
-            QMessageBox.information(self,'核验报告',msg)
+            QMessageBox.information(self,tr('核验报告'),msg)
 
     def about_dialog(self):
-        panel=QDialog(self);panel.setWindowTitle('关于 Rawfold');panel.setFixedWidth(424)
+        panel=QDialog(self);panel.setWindowTitle(tr('关于 Rawfold'));panel.setFixedWidth(424)
         layout=box(panel,QVBoxLayout,(26,24,26,22),16)
         header=QHBoxLayout();header.setSpacing(14)
         logo=label();pix=mark(96);pix.setDevicePixelRatio(2);logo.setPixmap(pix)
@@ -1118,17 +1138,17 @@ class Studio(QWidget):
         header.addLayout(title);header.addStretch()
         layout.addLayout(header);layout.addWidget(line())
         body=QVBoxLayout();body.setSpacing(6)
-        body.addWidget(label('相机 RAW 无损压缩归档','intro'))
-        body.addWidget(label('本地处理，每张归档都独立还原并核对。','plain'))
+        body.addWidget(label(tr('相机 RAW 无损压缩归档'),'intro'))
+        body.addWidget(label(tr('本地处理，每张归档都独立还原并核对。'),'plain'))
         body.addWidget(label('GNU GPL v3  ·  GPL-3.0-only','note'))
         layout.addLayout(body)
         actions=QHBoxLayout();actions.setSpacing(8)
-        actions.addWidget(btn('查看协议',lambda:self.show_license(panel),style='outline'))
+        actions.addWidget(btn(tr('查看协议'),lambda:self.show_license(panel),style='outline'))
         notices=BUNDLE/'licenses'
         if notices.is_dir():
-            actions.addWidget(btn('第三方许可',lambda:QDesktopServices.openUrl(
+            actions.addWidget(btn(tr('第三方许可'),lambda:QDesktopServices.openUrl(
                 QUrl.fromLocalFile(str(notices))),style='outline'))
-        actions.addStretch();actions.addWidget(btn('完成',panel.accept,style='primary'))
+        actions.addStretch();actions.addWidget(btn(tr('完成'),panel.accept,style='primary'))
         layout.addLayout(actions)
         panel.exec();panel.deleteLater()
 
@@ -1138,9 +1158,9 @@ class Studio(QWidget):
         text=QPlainTextEdit();text.setReadOnly(True)
         text.setStyleSheet('QPlainTextEdit{background:#1b1d20;border:0;border-radius:12px;padding:12px;}')
         try:text.setPlainText(LICENSE.read_text(encoding='utf-8'))
-        except (OSError,UnicodeError):text.setPlainText('许可文件不可用，请检查程序是否完整。')
+        except (OSError,UnicodeError):text.setPlainText(tr('许可文件不可用，请检查程序是否完整。'))
         layout.addWidget(text)
-        layout.addWidget(btn('完成',panel.accept,style='primary'),0,Qt.AlignRight)
+        layout.addWidget(btn(tr('完成'),panel.accept,style='primary'),0,Qt.AlignRight)
         panel.exec();panel.deleteLater()
 
     def feedback_dialog(self):
@@ -1149,8 +1169,8 @@ class Studio(QWidget):
         _,_,n,total,groups=feedback.summarize(info)
         panel=QDialog(self);panel.setWindowTitle('Rawfold');panel.setFixedWidth(496)
         layout=box(panel,QVBoxLayout,(26,24,26,22),14)
-        layout.addWidget(label('反馈压缩效果','title'))
-        layout.addWidget(label(f'最近一批  ·  已核验 {total.count:,} / {n:,} 张  ·  节省率 {total.savings}','intro'))
+        layout.addWidget(label(tr('反馈压缩效果'),'title'))
+        layout.addWidget(label(tr('最近一批  ·  已核验 {0:,} / {1:,} 张  ·  节省率 {2}').format(total.count, n, total.savings),'intro'))
         layout.addWidget(line())
         if groups:
             breakdown=QScrollArea();breakdown.setWidgetResizable(True)
@@ -1162,49 +1182,85 @@ class Studio(QWidget):
                 kind=fmt if codec in (fmt,'Unknown') else codec if codec.startswith(fmt) else fmt+'  /  '+codec
                 row=QHBoxLayout();row.setSpacing(12)
                 row.addWidget(label(kind,'plain'),1)
-                row.addWidget(label(f'{g.count:,} 张','note'))
+                row.addWidget(label(tr('{0:,} 张').format(g.count),'note'))
                 ratio=label(g.savings,'intro');ratio.setMinimumWidth(86)
                 ratio.setAlignment(Qt.AlignRight|Qt.AlignVCenter);ratio.setFixedHeight(32)
                 row.addWidget(ratio);grid.addLayout(row)
             breakdown.setWidget(scroll);layout.addWidget(breakdown)
-            layout.addWidget(label(f'{total.below:,} 张节省率不超过 20%，其中 {total.growth:,} 张体积变大。','plain'))
+            layout.addWidget(label(tr('{0:,} 张节省率不超过 20%，其中 {1:,} 张体积变大。').format(total.below, total.growth),'plain'))
         else:
-            layout.addWidget(label('本批没有可计量的归档，仅记录未核验数量。','plain'))
-        hint=label('报告只含版本、预设、格式、编码方式和分组统计。\n不含照片、文件名或路径。仅保存到本机，不会自动发送。','note')
+            layout.addWidget(label(tr('本批没有可计量的归档，仅记录未核验数量。'),'plain'))
+        hint=label(tr('报告只含版本、预设、格式、编码方式和分组统计。\n不含照片、文件名或路径。仅保存到本机，不会自动发送。'),'note')
         hint.setWordWrap(True);layout.addWidget(hint)
         def save():
-            path,_=QFileDialog.getSaveFileName(panel,'保存反馈报告','Rawfold-feedback.md',
+            path,_=QFileDialog.getSaveFileName(panel,tr('保存反馈报告'),'Rawfold-feedback.md',
                 'Markdown (*.md)',options=QFileDialog.DontConfirmOverwrite)
             if not path:return
             try:feedback.save(path,feedback.render(info))
-            except FileExistsError:hint.setText('同名文件已存在，请换一个文件名。');return
-            except OSError:hint.setText('未能写入，请选择其他位置。');return
+            except FileExistsError:hint.setText(tr('同名文件已存在，请换一个文件名。'));return
+            except OSError:hint.setText(tr('未能写入，请选择其他位置。'));return
             panel.accept()
         actions=QHBoxLayout()
-        actions.addWidget(btn('取消',panel.reject,style='outline'));actions.addStretch()
-        actions.addWidget(btn('保存报告…',save,style='primary'))
+        actions.addWidget(btn(tr('取消'),panel.reject,style='outline'));actions.addStretch()
+        actions.addWidget(btn(tr('保存报告…'),save,style='primary'))
         layout.addLayout(actions)
         panel.exec();panel.deleteLater()
 
+    def switch_language(self, code):
+        # Never rebuild an active queue, even when it is hidden by another tab.
+        settings=QSettings('Rawfold','Desktop')
+        settings.setValue('language',code)
+        settings.sync()
+        if settings.status()!=QSettings.NoError:
+            QMessageBox.warning(self,'Rawfold',tr('无法保存语言设置。'))
+            return
+        if code==i18n.language():
+            return
+        if self.paths or any(self.saved.values()) or self.worker or self.scan or self.lastReport or self.waitingCheck:
+            QMessageBox.information(self,'Rawfold',tr('下次启动时切换语言。当前任务不受影响。'))
+            return
+        configure_language(code)
+        new=Studio()
+        new.reading_size(self.reading)
+        new.include.setChecked(self.recursive)
+        new.change(self.action.currentData())
+        new.setGeometry(self.geometry())
+        # Retain the replacement after the original top-level window closes.
+        QApplication.instance().studio=new
+        new.show()
+        self.close()
+        self.deleteLater()
+
     def settings(self):
         menu=QMenu(self)
-        export=menu.addAction(icon('preview',DIM),'导出 JPEG 预览…');export.setData('preview')
+        export=menu.addAction(icon('preview',DIM),tr('导出 JPEG 预览…'));export.setData('preview')
         export.setEnabled(not self.scan and not self.worker)
         menu.addSeparator()
-        deep=menu.addAction('导入时包含子文件夹');deep.setCheckable(True);deep.setChecked(self.recursive)
+        languages=menu.addMenu('Language / 语言')
+        choices={}
+        selected=QSettings('Rawfold','Desktop').value('language',i18n.language())
+        for code,title in (('en','English'),('zh','简体中文')):
+            action=languages.addAction(title)
+            action.setCheckable(True)
+            action.setChecked(code==selected)
+            choices[action]=code
+        deep=menu.addAction(tr('导入时包含子文件夹'));deep.setCheckable(True);deep.setChecked(self.recursive)
         deep.setEnabled(not self.scan and not self.worker)
-        reading=menu.addAction('放大概览文字');reading.setCheckable(True);reading.setChecked(self.reading)
-        toggle=menu.addAction('减少动效');toggle.setCheckable(True);toggle.setChecked(not motion_enabled())
+        reading=menu.addAction(tr('放大概览文字'));reading.setCheckable(True);reading.setChecked(self.reading)
+        toggle=menu.addAction(tr('减少动效'));toggle.setCheckable(True);toggle.setChecked(not motion_enabled())
         menu.addSeparator()
-        previous=menu.addAction('导出最近一批归档报告…')
+        previous=menu.addAction(tr('导出最近一批归档报告…'))
         previous.setEnabled(bool(self.lastReport) and self.worker is None)
-        report=menu.addAction('反馈压缩效果…')
+        report=menu.addAction(tr('反馈压缩效果…'))
         report.setEnabled(previous.isEnabled())
-        usage=menu.addAction('如何安全保留原片？')
+        usage=menu.addAction(tr('如何安全保留原片？'))
         menu.addSeparator()
-        about=menu.addAction('关于 Rawfold')
+        about=menu.addAction(tr('关于 Rawfold'))
         what=menu.exec(self.header.mapToGlobal(self.header.rect().topRight()+QPoint(-216,54)))
         menu.deleteLater()
+        if what in choices:
+            self.switch_language(choices[what])
+            return
         if what==export:self.change('preview')
         if what==deep:self.include.setChecked(deep.isChecked())
         if what==reading:self.reading_size(reading.isChecked())
@@ -1217,12 +1273,12 @@ class Studio(QWidget):
         if what==usage:
             dialog=QDialog(self);dialog.setWindowTitle('Rawfold');dialog.setFixedWidth(434)
             layout=box(dialog,QVBoxLayout,(26,24,26,23),14)
-            layout.addWidget(label('原片与备份','title'))
-            for info in ('归档是可预览的 JPEG，尾部存有还原 RAW 和 XMP 所需的数据。能看到照片，不代表原片仍然完整。',
-                         '请保留原片和独立备份。不要旋转、重新保存或直接写标签到归档；评分请用图库或 XMP 边车。',
-                         '对受支持的 CR2、ARW、NEF、RAF 使用专用编码。其他格式保留机内 JPEG，体积不保证减小。新归档保存基本时间及属性，不含权限和其他数据流。请保留本版解码器。'):
+            layout.addWidget(label(tr('原片与备份'),'title'))
+            for info in (tr('归档是可预览的 JPEG，尾部存有还原 RAW 和 XMP 所需的数据。能看到照片，不代表原片仍然完整。'),
+                         tr('请保留原片和独立备份。不要旋转、重新保存或直接写标签到归档；评分请用图库或 XMP 边车。'),
+                         tr('对受支持的 CR2、ARW、NEF、RAF 使用专用编码。其他格式保留机内 JPEG，体积不保证减小。新归档保存基本时间及属性，不含权限和其他数据流。请保留本版解码器。')):
                 para=label(info,'plain');para.setWordWrap(True);layout.addWidget(para)
-            layout.addWidget(btn('知道了',dialog.accept,style='primary'))
+            layout.addWidget(btn(tr('知道了'),dialog.accept,style='primary'))
             dialog.exec();dialog.deleteLater()
 
     def change(self,mode):
@@ -1251,31 +1307,31 @@ class Studio(QWidget):
         if packing:self.lastPack=mode
         for key,b in self.nav.items():
             b.setChecked(key==tab)
-        self.heading.setText('压缩归档' if packing else DETAIL[mode][0])
+        self.heading.setText(tr('压缩归档') if packing else DETAIL[mode][0])
         self.detail.setVisible(not packing);self.choices.setVisible(packing)
         self.guarantee.setVisible(packing)
         self.nav['preview'].setVisible(mode=='preview')
         self.location.setVisible(mode!='verify')
-        self.safety.setText('仅检查，不改写文件' if mode=='verify' else '同名文件自动跳过')
+        self.safety.setText(tr('仅检查，不改写文件') if mode=='verify' else tr('同名文件自动跳过'))
         self.tabs.move_to(self.nav[tab])
         title,hint,safety={
-            'pack':('拖入原片或文件夹','无损压缩 RAW，保留 XMP 边车','逐张验证，保留原片'),
-            'verify':('拖入要校验的归档','检查每份归档能否完整还原','无需原片，不写入文件'),
-            'unpack':('拖入要还原的归档','取回原始 RAW 和随附的 XMP','另存文件，不覆盖原片'),
-            'preview':('拖入归档提取预览','另存机内 JPEG，不包含 RAW','仅导出预览，原归档不变')
+            'pack':(tr('拖入原片或文件夹'),tr('无损压缩 RAW，保留 XMP 边车'),tr('逐张验证，保留原片')),
+            'verify':(tr('拖入要校验的归档'),tr('检查每份归档能否完整还原'),tr('无需原片，不写入文件')),
+            'unpack':(tr('拖入要还原的归档'),tr('取回原始 RAW 和随附的 XMP'),tr('另存文件，不覆盖原片')),
+            'preview':(tr('拖入归档提取预览'),tr('另存机内 JPEG，不包含 RAW'),tr('仅导出预览，原归档不变'))
         }[tab]
         self.dropIcon.setPixmap(glyph('import' if packing else tab,AMBER,48))
         self.dropTitle.setText(title);self.dropMessage=hint
         self.dropSafety.setText(safety)
-        self.trial.setText('试用示例 ' if packing else '打开示例归档 ')
+        self.trial.setText(tr('试用示例 ') if packing else tr('打开示例归档 '))
         self.dropHint.setText(self.dropMessage)
-        self.dropTitle.setToolTip('CR2 · CR3 · NEF · ARW · RAF · DNG 等' if packing else '.CR2C.JPG  /  .RAWARC.JPG')
+        self.dropTitle.setToolTip(tr('CR2 · CR3 · NEF · ARW · RAF · DNG 等') if packing else '.CR2C.JPG  /  .RAWARC.JPG')
         self.helpLine.clear()
         if packing:
             self.description.setText(PRESETS[mode][1])
             for cmd,b in self.cards.items():b.setChecked(cmd==mode)
         else:self.detail.setText(DETAIL[mode][1])
-        self.go.setText(' 开始'+TABS[tab] if mode!='preview' else ' 导出预览')
+        self.go.setText(tr(' 开始')+TABS[tab] if mode!='preview' else tr(' 导出预览'))
         self.go.setAccessibleName(self.go.text().strip())
         self.go.setIcon(icon(tab,'#25180e',19));self.go.setIconSize(QSize(19,19))
         if self.completedMode and self.completedMode!=mode:
@@ -1297,13 +1353,13 @@ class Studio(QWidget):
         self.recyclePlan=()
         n=len(job.moved)
         total=len(self.jobRows)
-        self.recycleNote=(f'{n:,} 张已移至回收站' if n==total else
-                          f'已移入 {n:,} / {total:,} 张' if n else
-                          '请检查回收站' if job.uncertain is not None else '未移动原片')
+        self.recycleNote=(tr('{0:,} 张已移至回收站').format(n) if n==total else
+                          tr('已移入 {0:,} / {1:,} 张').format(n, total) if n else
+                          tr('请检查回收站') if job.uncertain is not None else tr('未移动原片'))
         if job.problem:
             self.batchMessage=job.problem
         elif n==total:
-            self.batchMessage='XMP 边车保留在原位置' if self.lastReport['xmp_checked'] else ''
+            self.batchMessage=tr('XMP 边车保留在原位置') if self.lastReport['xmp_checked'] else ''
         self.lastReport['recycle']={'confirmed':True, 'moved':n, 'total':total, 'problem':job.problem}
         for row in self.lastReport['files']:
             i=row['index']-1
@@ -1311,9 +1367,9 @@ class Studio(QWidget):
             row['recycled']=None if i==job.uncertain else i in self.recycled
             if row['recycled']:
                 item=self.table.item(i,2)
-                item.setText('原片已移至回收站')
+                item.setText(tr('原片已移至回收站'))
                 item.setToolTip(str(self.outputs[i]))
-                self.film.item(i).setToolTip(self.paths[i].name+' · 原片已移至回收站')
+                self.film.item(i).setToolTip(self.paths[i].name+tr(' · 原片已移至回收站'))
         self.verdictNote.setText(self.recycleNote)
         self.safety.setText(self.recycleNote)
         self.sync_batch()
@@ -1329,15 +1385,15 @@ class Studio(QWidget):
         self.table.horizontalHeaderItem(4).setText('XMP')
         self.proofs.clear();self.active=-1;self.phase=''
         mode=self.action.currentData()
-        self.heading.setText('压缩归档' if mode.startswith('pack') else DETAIL[mode][0])
+        self.heading.setText(tr('压缩归档') if mode.startswith('pack') else DETAIL[mode][0])
         self.scroll.verticalScrollBar().setValue(0)
-        self.slide.stop();self.progress.setValue(0);self.progress.setToolTip('进度条只统计成功项')
+        self.slide.stop();self.progress.setValue(0);self.progress.setToolTip(tr('进度条只统计成功项'))
         restyle(self.progress,'complete',False)
-        self.counter.setText('就绪');self.failures.hide()
+        self.counter.setText(tr('就绪'));self.failures.hide()
         if returning:self.reset_filter(force=True)
         for i in range(len(self.paths)):
             item=self.table.item(i,2)
-            item.setText('等待处理');item.setToolTip('');item.setForeground(QColor(DIM))
+            item.setText(tr('等待处理'));item.setToolTip('');item.setForeground(QColor(DIM))
             self.film.item(i).setData(Qt.UserRole,None)
             self.paint_pick(i)
             self.film.item(i).setToolTip(str(self.paths[i]))
@@ -1351,8 +1407,8 @@ class Studio(QWidget):
         self.details.setEnabled(n>0)
         self.stack.setCurrentIndex(0 if not n else 2 if self.listbtn.isChecked() else 3 if self.gridbtn.isChecked() else 1)
         self.switch_rail(self.stack.currentIndex())
-        self.count.setText(f'{n} 张  ·  {sum(self.bytes.values())/1e6:,.2f} MB' if n else '')
-        self.summary.setText(f'共 {n} 张照片' if n else '尚未添加照片')
+        self.count.setText(tr('{0} 张  ·  {1:,.2f} MB',n).format(n, sum(self.bytes.values())/1e6) if n else '')
+        self.summary.setText(tr('共 {0} 张照片').format(n) if n else tr('尚未添加照片'))
         self.trial.setEnabled(not self.worker and not self.scan)
         self.go.show()
         self.go.setEnabled(bool(n));self.pick.setVisible(not n)
@@ -1364,7 +1420,7 @@ class Studio(QWidget):
             mode=self.action.currentData()
             if n and any(is_raw(p)!=mode.startswith('pack') for p in self.paths):
                 self.go.setEnabled(False)
-                self.status.setText('此操作需要相机 RAW 原片。' if mode.startswith('pack') else '此操作需要归档文件。')
+                self.status.setText(tr('此操作需要相机 RAW 原片。') if mode.startswith('pack') else tr('此操作需要归档文件。'))
                 self.status.show()
         self.plan()
         self.show_photo()
@@ -1386,11 +1442,11 @@ class Studio(QWidget):
     def choose(self):
         if not self.worker and not self.scan:
             patterns=' '.join('*'+ext for ext in TYPES)+' *.CR2C.JPG *.RAWARC.JPG'
-            self.add(QFileDialog.getOpenFileNames(self,'选择多张照片或归档','',f'Camera RAW ({patterns})')[0])
+            self.add(QFileDialog.getOpenFileNames(self,tr('选择多张照片或归档'),'',f'Camera RAW ({patterns})')[0])
 
     def choose_folder(self):
         if self.worker or self.scan:return
-        directory=QFileDialog.getExistingDirectory(self,'添加文件夹 · '+('包含子文件夹' if self.recursive else '仅当前层'))
+        directory=QFileDialog.getExistingDirectory(self,tr('添加文件夹 · ')+(tr('包含子文件夹') if self.recursive else tr('仅当前层')))
         if directory:self.add([directory])
 
     def set_recursive(self,on):
@@ -1399,13 +1455,13 @@ class Studio(QWidget):
     def intake(self,paths):
         self.scan=Scan(paths,self.recursive,self.action.currentData().startswith('pack'),self.roots,self.paths)
         for b in self.controls+[self.go]:b.setEnabled(False)
-        self.scantext.setText('正在查找原片…' if self.action.currentData().startswith('pack') else '正在查找归档…')
+        self.scantext.setText(tr('正在查找原片…') if self.action.currentData().startswith('pack') else tr('正在查找归档…'))
         self.scan.progress.connect(self.on_scan)
         self.scan.finished.connect(self.scan_done)
         self.scanrow.show();self.sync_batch();self.scan.start()
 
     def on_scan(self,n,seen):
-        self.scantext.setText(f'已找到 {n:,} 张    ·    已扫描 {seen:,} 个项目')
+        self.scantext.setText(tr('已找到 {0:,} 张    ·    已扫描 {1:,} 个项目').format(n, seen))
 
     def cancel_scan(self):
         if self.scan:self.scan.requestInterruption();self.scan.discard=True
@@ -1416,13 +1472,13 @@ class Studio(QWidget):
         for b in self.controls+[self.go]:b.setEnabled(True)
         self.selection_summary()
         self.update_scope()
-        if task.stopped or getattr(task,'discard',False):msg='已取消扫描，原队列未改变。'
-        elif not task.rows:msg='没有新增匹配文件。'
+        if task.stopped or getattr(task,'discard',False):msg=tr('已取消扫描，原队列未改变。')
+        elif not task.rows:msg=tr('没有新增匹配文件。')
         else:
             self.roots=task.roots
-            if '非当前任务' in task.excluded:
-                task.excluded['已有归档' if task.packing else 'RAW 原片']=task.excluded.pop('非当前任务')
-            self.skippedInfo='、'.join(f'{n:,} 个{k}' for k,n in task.excluded.items())
+            if tr('非当前任务') in task.excluded:
+                task.excluded[tr('已有归档') if task.packing else tr('RAW 原片')]=task.excluded.pop(tr('非当前任务'))
+            self.skippedInfo=tr('、').join(tr('{0:,} 个{1}').format(n, k) for k,n in task.excluded.items())
             for p,(rel,_) in task.rows.items():self.rel[p]=rel
             self.add(task.rows,known_queue=True,scanned=task.rows)
             return
@@ -1456,19 +1512,19 @@ class Studio(QWidget):
         roots={self.rel[p].parts[0] for p in self.paths if p in self.rel and self.rel[p].parts}
         size=sum(self.bytes.values())
         total=f'{size/1e9:,.2f} GB' if size>=10**9 else f'{size/1e6:,.2f} MB'
-        scope=(f'{len(roots)} 个文件夹    ·    ' if roots else '')+f'{n:,} 张    ·    {total}'
-        self.scopeText=scope+('    /    忽略：'+self.skippedInfo if packing and self.skippedInfo else '')
-        self.scopeShort=f'{n:,} 张   ·   {total}'
+        scope=(tr('{0} 个文件夹    ·    ').format(len(roots)) if roots else '')+tr('{0:,} 张    ·    {1}',n).format(n, total)
+        self.scopeText=scope+(tr('    /    忽略：')+self.skippedInfo if packing and self.skippedInfo else '')
+        self.scopeShort=tr('{0:,} 张   ·   {1}',n).format(n, total)
         self.update_summary()
         carry=bool(n and not packing and self.missed and set(self.paths)==self.batchSuccess)
         self.omitted.setVisible(carry)
-        if carry:self.omitted.setText(f'仅含本批成功归档的 {n:,} 张。另有 {self.missed:,} 张未归档，请保留原片。')
-        self.count.setText(f'{n:,} 张    ·    {total}')
-        self.batchHeading.setText('本次'+TABS['pack' if packing else mode] if self.jobRows is not None else '归档队列' if packing else '归档文件')
-        self.safety.setText('仅检查，不改写文件' if mode=='verify' else
-                            '保留来源目录结构，同名不覆盖' if self.batch and self.folder else '已有文件不会被覆盖')
+        if carry:self.omitted.setText(tr('仅含本批成功归档的 {0:,} 张。另有 {1:,} 张未归档，请保留原片。').format(n, self.missed))
+        self.count.setText(tr('{0:,} 张    ·    {1}',n).format(n, total))
+        self.batchHeading.setText(tr('本次')+TABS['pack' if packing else mode] if self.jobRows is not None else tr('归档队列') if packing else tr('归档文件'))
+        self.safety.setText(tr('仅检查，不改写文件') if mode=='verify' else
+                            tr('保留来源目录结构，同名不覆盖') if self.batch and self.folder else tr('已有文件不会被覆盖'))
         optimized=sum(formats.get(ext,0) for ext in ('CR2','NEF','ARW','RAF'));other=n-optimized
-        self.presetTitle.setText('压缩级别')
+        self.presetTitle.setText(tr('压缩级别'))
         self.choices.setVisible(packing and (not n or bool(optimized)))
         self.batchHint.setVisible(packing and bool(other))
         if packing and other:
@@ -1495,16 +1551,16 @@ class Studio(QWidget):
             shown=getattr(self,'shown',n)
         if shown is not None:
             self.shown=shown
-            summary=f'显示 {shown:,} / 共 {n:,} 张'
+            summary=tr('显示 {0:,} / 共 {1:,} 张').format(shown, n)
         else:summary=self.scopeShort if self.width()<1120 else self.scopeText
         if self.jobRows is not None:
             count=len(self.jobRows)
-            summary=(f'显示 {shown:,} / 共 {count:,} 张' if shown is not None and shown!=count else
-                     f'{count:,} 张   ·   '+self.pretty_size(sum(self.bytes[self.paths[i]] for i in self.jobRows if i<len(self.paths))))
+            summary=(tr('显示 {0:,} / 共 {1:,} 张').format(shown, count) if shown is not None and shown!=count else
+                     tr('{0:,} 张   ·   ',count).format(count)+self.pretty_size(sum(self.bytes[self.paths[i]] for i in self.jobRows if i<len(self.paths))))
         if not self.totals.isHidden() and not self.filtered():
-            summary=('忽略：'+self.skippedInfo if self.skippedInfo and self.jobRows is None else '')
+            summary=(tr('忽略：')+self.skippedInfo if self.skippedInfo and self.jobRows is None else '')
         self.sourceSummary.setText(summary);self.sourceSummary.setToolTip(self.scopeText if self.jobRows is None else self.count.text())
-        self.clearbtn.setText(f'移出全部 {n:,} 项' if shown is not None else '清空队列')
+        self.clearbtn.setText(tr('移出全部 {0:,} 项').format(n) if shown is not None else tr('清空队列'))
 
     def planned(self,epoch,result):
         if epoch!=self.checkEpoch or self.worker:return
@@ -1516,11 +1572,11 @@ class Studio(QWidget):
             self.film.item(i).setData(Qt.UserRole+4,self.xmpCounts.get(i,0))
             cell=self.table.item(i,4)
             cell.setText(str(self.xmpCounts.get(i) or '—'))
-            cell.setToolTip('配对的 XMP 边车数量')
+            cell.setToolTip(tr('配对的 XMP 边车数量'))
             cell.setForeground(QColor(MINT if self.xmpCounts.get(i) else DIM))
             err=self.badPreview.get(i) or issues.get(i)
             self.film.item(i).setData(Qt.UserRole,'skip' if err else None)
-            item.setText(err.replace('已跳过','将跳过') if err else '本次不处理' if self.paths[i] in self.unchecked else '等待处理')
+            item.setText(err.replace(tr('已跳过'),tr('将跳过')) if err else tr('本次不处理') if self.paths[i] in self.unchecked else tr('等待处理'))
             item.setToolTip(item.text())
             item.setForeground(QColor('#ffac83' if err else DIM))
         self.plan_counts()
@@ -1534,10 +1590,10 @@ class Studio(QWidget):
         if not k and self.issues.isChecked():
             self.issues.setChecked(False);self.filter_issues()
         self.issues.setVisible(bool(k))
-        self.issues.setText('显示全部' if self.issues.isChecked() else f'需注意 {k:,}')
+        self.issues.setText(tr('显示全部') if self.issues.isChecked() else tr('需注意 {0:,}').format(k))
         self.refresh_totals()
         if self.completedMode:
-            self.count.setText(f'成功 {len(self.outputs):,} / 本次 {len(self.jobRows or ()):,} 张')
+            self.count.setText(tr('成功 {0:,} / 本次 {1:,} 张').format(len(self.outputs), len(self.jobRows or ())))
             return
         if self.filtered():self.filter_issues()
         else:self.selection_summary()
@@ -1547,11 +1603,11 @@ class Studio(QWidget):
         self.film.item(i).setData(Qt.UserRole+5,state)
         self.table.item(i,0).setData(Qt.UserRole+5,state)
         status=self.table.item(i,2)
-        if state is not None and status.text() in ('等待处理','本次不处理'):
-            status.setText('等待处理' if state else '本次不处理')
+        if state is not None and status.text() in (tr('等待处理'),tr('本次不处理')):
+            status.setText(tr('等待处理') if state else tr('本次不处理'))
             status.setToolTip(status.text());status.setForeground(QColor(DIM if state else '#9a9fa6'))
         for item in (self.film.item(i),self.table.item(i,0)):
-            item.setData(Qt.AccessibleTextRole,self.paths[i].name+(' 已勾选' if state else ' 未勾选' if state is False else ''))
+            item.setData(Qt.AccessibleTextRole,self.paths[i].name+(tr(' 已勾选') if state else tr(' 未勾选') if state is False else ''))
 
     def visible_scope(self):
         return self.filteredRows if self.filtered() else range(len(self.paths))
@@ -1589,19 +1645,19 @@ class Studio(QWidget):
         self.spaceShort=False
         if self.action.currentData()=='verify':return True
         if not self.destChosen:
-            self.diskLine.setText('不会自动写入存储卡')
+            self.diskLine.setText(tr('不会自动写入存储卡'))
             return False
         if self.waitingCheck:
-            self.diskLine.setText('正在检查可用空间和重名文件…')
+            self.diskLine.setText(tr('正在检查可用空间和重名文件…'))
             return False
         if not rows:
-            self.diskLine.setText('不会覆盖已有文件')
+            self.diskLine.setText(tr('不会覆盖已有文件'))
             return True
         need=Counter();largest=Counter();drive={}
         for i in rows:
             dev=self.volumes.get(i)
             if dev is None:
-                self.diskLine.setText('无法读取目标盘，请重新选择目录。')
+                self.diskLine.setText(tr('无法读取目标盘，请重新选择目录。'))
                 return False
             p=self.paths[i]
             size=self.outputSizes.get(i,self.bytes[p])+sum(v[0] for v in self.sideInfo.get(p,{}).values())
@@ -1615,15 +1671,15 @@ class Studio(QWidget):
                     self.freeSpace[dev]=shutil.disk_usage(path).free
             except OSError:
                 self.volumes={}
-                self.diskLine.setText('目标盘不可用，请重新选择。')
+                self.diskLine.setText(tr('目标盘不可用，请重新选择。'))
                 return False
         dev=min(need,key=lambda k:self.freeSpace[k]-need[k]-largest[k])
         free=self.freeSpace[dev];budget=need[dev]+largest[dev]
         ok=budget<=free
-        loc=drive[dev].drive or '目标盘'
-        self.diskLine.setText((f'{len(need)} 个卷 · ' if len(need)>1 else '')+f'{loc} 可用 {self.pretty_size(free)}   /   预留 {self.pretty_size(budget)}')
+        loc=drive[dev].drive or tr('目标盘')
+        self.diskLine.setText((tr('{0} 个卷 · ').format(len(need)) if len(need)>1 else '')+tr('{0} 可用 {1}   /   预留 {2}').format(loc, self.pretty_size(free), self.pretty_size(budget)))
         self.spaceShort=not ok
-        self.diskLine.setToolTip('按输入或已知还原大小，加一份最大文件估算暂存空间。多卷显示余量最小的卷，不是压缩体积预测。')
+        self.diskLine.setToolTip(tr('按输入或已知还原大小，加一份最大文件估算暂存空间。多卷显示余量最小的卷，不是压缩体积预测。'))
         return ok
 
     @staticmethod
@@ -1636,17 +1692,17 @@ class Studio(QWidget):
             if num.property('tone')!=tone:restyle(num,'tone',tone)
 
     def queue_metrics(self,n,size,xmp,issues):
-        self.show_metrics(('可归档文件',f'{n:,}',''),('原片大小',self.pretty_size(size),''),
-                          ('XMP 边车','…' if self.waitingCheck else f'{xmp:,}',''),
-                          ('将跳过','…' if self.waitingCheck else f'{issues:,}','warn' if issues else ''))
+        self.show_metrics((tr('可归档文件'),f'{n:,}',''),(tr('原片大小'),self.pretty_size(size),''),
+                          (tr('XMP 边车'),'…' if self.waitingCheck else f'{xmp:,}',''),
+                          (tr('将跳过'),'…' if self.waitingCheck else f'{issues:,}','warn' if issues else ''))
 
     def job_metrics(self):
         done=len(self.proofs);total=len(self.jobRows or ())
         a=self.matchedBytes;b=self.packedBytes
-        self.show_metrics(('已验证 / 本次',f'{done:,} / {total:,}','good' if done==total else ''),
-                          ('已验证原片与边车',self.pretty_size(a) if done else '—',''),
-                          ('归档大小',self.pretty_size(b) if done else '—',''),
-                          ('已节省' if b<=a else '已增加',self.pretty_size(abs(a-b)) if done else '—',
+        self.show_metrics((tr('已验证 / 本次'),f'{done:,} / {total:,}','good' if done==total else ''),
+                          (tr('已验证原片与边车'),self.pretty_size(a) if done else '—',''),
+                          (tr('归档大小'),self.pretty_size(b) if done else '—',''),
+                          (tr('已节省') if b<=a else tr('已增加'),self.pretty_size(abs(a-b)) if done else '—',
                            'warn' if b>a else 'good' if done else ''))
 
     def selection_summary(self):
@@ -1659,10 +1715,10 @@ class Studio(QWidget):
         i=self.table.currentRow()
         self.markAll.setCheckState(Qt.Unchecked if not checked else Qt.Checked if visible==len(checked) else Qt.PartiallyChecked)
         self.markAll.setEnabled(bool(visible) and not self.scan)
-        self.markAll.setText('全选可见' if self.filtered() else '全选')
+        self.markAll.setText(tr('全选可见') if self.filtered() else tr('全选'))
         if 0<=i<len(self.paths):self.selectOne.setChecked(self.paths[i] not in self.unchecked)
-        self.count.setText(f'勾选 {len(checked):,} / {visible:,} 张')
-        self.count.setToolTip('点击照片查看 · X 切换勾选 · Shift 点击勾选框连续选择')
+        self.count.setText(tr('勾选 {0:,} / {1:,} 张').format(len(checked), visible))
+        self.count.setToolTip(tr('点击照片查看 · X 切换勾选 · Shift 点击勾选框连续选择'))
         size=sum(self.bytes[self.paths[i]] for i in ready)
         xmp=sum(self.xmpCounts.get(i,0) for i in ready)
         self.batchReady,self.batchSkipped,self.batchBytes,self.batchXmp=n,k,size,xmp
@@ -1675,53 +1731,53 @@ class Studio(QWidget):
             skipped=[i for i in checked if i in self.problems]
             self.skipName=self.paths[skipped[0]].name
             warnings=[self.badPreview.get(i) or self.conflicts.get(i,'') for i in skipped]
-            if all('同名' in msg or '重名' in msg for msg in warnings):self.skipLabel='重名'
-            elif all('JPEG' in msg for msg in warnings):self.skipLabel='无预览'
+            if all(msg in (tr('同名文件已存在，已跳过'),tr('目标重名，请分开保存'),tr('XMP 已存在，整组跳过')) for msg in warnings):self.skipLabel=tr('重名')
+            elif all('JPEG' in msg for msg in warnings):self.skipLabel=tr('无预览')
         self.batchTypes=''
         if checked:
             parents={self.origin(self.paths[j]) if self.rel.get(self.paths[j],Path()).parts else self.paths[j].parent for j in checked}
             key=next(iter(parents))
-            self.batchName=(self.paths[checked[0]].name if len(checked)==1 else f'{len(parents):,} 个来源' if len(parents)>1
+            self.batchName=(self.paths[checked[0]].name if len(checked)==1 else tr('{0:,} 个来源').format(len(parents)) if len(parents)>1
                             else (key.name or key.drive) if isinstance(key,Path) else self.source_label(key))
-        else:self.batchName='没有可处理的文件'
+        else:self.batchName=tr('没有可处理的文件')
         if mode.startswith('pack'):
             formats=Counter(self.paths[i].suffix[1:].upper() for i in ready)
             kinds=dict.fromkeys(self.paths[i].suffix[1:].upper() for i in checked) if k else formats
-            self.batchTypes=' / '.join(kinds) if len(kinds)<=3 else f'{len(kinds)} 种格式'
+            self.batchTypes=' / '.join(kinds) if len(kinds)<=3 else tr('{0} 种格式').format(len(kinds))
             other=n-sum(formats.get(key,0) for key in ('CR2','NEF','ARW','RAF'))
             self.batchHint.setVisible(bool(other))
             cr3=formats.get('CR3',0)
-            self.batchHint.setText(f'{cr3} 份 CR3 使用通用封装，空间收益有限。没有合适机内 JPEG 时将跳过。' if cr3 and cr3==other else
-                                   f'{other} 份文件使用通用封装，不保证缩小。')
+            self.batchHint.setText(tr('{0} 份 CR3 使用通用封装，空间收益有限。没有合适机内 JPEG 时将跳过。').format(cr3) if cr3 and cr3==other else
+                                   tr('{0} 份文件使用通用封装，不保证缩小。').format(other))
             self.choices.setVisible(not self.paths or n>other)
             self.queue_metrics(n,size,xmp,k)
-        self.summary.setText((f'{n:,} 张  ·  {self.pretty_size(size)}'+(f'  +  {xmp:,} 份 XMP' if xmp else ''))
-                             if n else '请勾选照片' if self.paths else '等待添加文件' if mode.startswith('pack') else '等待添加归档')
+        self.summary.setText((tr('{0:,} 张  ·  {1}',n).format(n, self.pretty_size(size))+(tr('  +  {0:,} 份 XMP').format(xmp) if xmp else ''))
+                             if n else tr('请勾选照片') if self.paths else tr('等待添加文件') if mode.startswith('pack') else tr('等待添加归档'))
         ok=self.capacity(ready)
         self.readyRows=dict.fromkeys(ready) if self.destChosen and mode!='verify' else {}
         self.show_destination(i)
-        suffix=f'另有 {k:,} 张将跳过' if k else ''
-        hint='仅处理筛选中已勾选的照片' if self.filtered() and n else ''
-        if n and not self.destChosen and mode!='verify':hint=hint or '请先选择保存位置'
+        suffix=tr('另有 {0:,} 张将跳过').format(k) if k else ''
+        hint=tr('仅处理筛选中已勾选的照片') if self.filtered() and n else ''
+        if n and not self.destChosen and mode!='verify':hint=hint or tr('请先选择保存位置')
         self.status.setText('  ·  '.join(x for x in (hint,suffix) if x))
         self.status.setVisible(bool(self.status.text()))
-        if self.wrongType:self.status.setText('输入类型不匹配，请切换任务');self.status.show()
+        if self.wrongType:self.status.setText(tr('输入类型不匹配，请切换任务'));self.status.show()
         blocked=bool(self.paths) and self.destChosen and not ok and not self.waitingCheck
         self.destinationError=''
         self.status.setStyleSheet('color:#ffc079' if blocked else '')
         if blocked:
-            self.destinationError='空间不足，请更换目标目录' if self.spaceShort else '无法访问目标盘，请重新选择'
+            self.destinationError=tr('空间不足，请更换目标目录') if self.spaceShort else tr('无法访问目标盘，请重新选择')
             self.status.setText(self.destinationError)
             self.status.show()
         if self.paths and not visible:
-            self.summary.setText('筛选无结果，没有可处理项')
+            self.summary.setText(tr('筛选无结果，没有可处理项'))
         attention=blocked or bool(self.paths and mode!='verify' and not self.destChosen)
         if self.where.property('attention')!=attention:restyle(self.where,'attention',attention)
-        self.go.setText(' 正在检查…' if self.waitingCheck else ' 查看跳过原因' if not n and k else
-                        f' {title} {n:,} 张' if n else ' 开始'+title)
+        self.go.setText(tr(' 正在检查…') if self.waitingCheck else tr(' 查看跳过原因') if not n and k else
+                        tr(' {0} {1:,} 张').format(title, n) if n else tr(' 开始')+title)
         self.go.setAccessibleName(self.go.text().strip())
         self.go.setEnabled(bool((n and ok or k and not n) and not self.waitingCheck and not self.scan and not self.wrongType))
-        self.counter.setText(f'本次 {len(checked):,} 张')
+        self.counter.setText(tr('本次 {0:,} 张').format(len(checked)))
         self.sync_batch()
         self.request_thumbs()
 
@@ -1743,11 +1799,11 @@ class Studio(QWidget):
         if self.worker or not self.paths:return
         hide=self.issues.isChecked();query=self.query.text().strip().casefold()
         if hide and self.stack.currentIndex()!=2:self.switch_view(2)
-        self.issues.setText('取消问题筛选' if hide and self.scopeKey else '显示全部' if hide else f'需注意 {len(self.problems):,}')
-        self.batchHeading.setText('未完成' if hide and self.completedMode else '需注意' if hide else
-                                  self.scopeKey or ('归档队列' if is_raw(self.paths[0]) else '归档文件'))
+        self.issues.setText(tr('取消问题筛选') if hide and self.scopeKey else tr('显示全部') if hide else tr('需注意 {0:,}').format(len(self.problems)))
+        self.batchHeading.setText(tr('未完成') if hide and self.completedMode else tr('需注意') if hide else
+                                  self.scopeKey or (tr('归档队列') if is_raw(self.paths[0]) else tr('归档文件')))
         if self.jobRows:
-            if not hide:self.batchHeading.setText('本次'+TABS['pack' if self.action.currentData().startswith('pack') else self.action.currentData()])
+            if not hide:self.batchHeading.setText(tr('本次')+TABS['pack' if self.action.currentData().startswith('pack') else self.action.currentData()])
         self.batchHeading.setMaximumWidth(145)
         self.filteredRows=[]
         self.anchorPath=None
@@ -1774,18 +1830,18 @@ class Studio(QWidget):
         self.request_thumbs()
 
     def change_dest(self):
-        s=QFileDialog.getExistingDirectory(self,'选择输出目录',str(self.folder or ''))
+        s=QFileDialog.getExistingDirectory(self,tr('选择输出目录'),str(self.folder or ''))
         if s:self.set_dest(Path(s))
 
     def place_near(self,on):
         self.set_dest(None,chosen=on)
 
     def where_caption(self):
-        txt=str(self.folder) if self.folder else '保存在每张原文件旁' if self.destChosen else '选择目标文件夹…'
+        txt=str(self.folder) if self.folder else tr('保存在每张原文件旁') if self.destChosen else tr('选择目标文件夹…')
         pixels=max(140,self.where.width()-53)
         self.where.setText('  '+self.where.fontMetrics().elidedText(txt,Qt.ElideMiddle,pixels))
         self.where.setToolTip(txt)
-        self.where.setAccessibleName('保存到：'+txt)
+        self.where.setAccessibleName(tr('保存到：')+txt)
 
     def set_dest(self,d,chosen=True):
         if self.worker or self.scan:return
@@ -1803,9 +1859,9 @@ class Studio(QWidget):
         if self.worker or self.scan:return
         menu=QMenu(self)
         if self.completedMode:
-            reset=menu.addAction('重新设置此批任务')
+            reset=menu.addAction(tr('重新设置此批任务'))
             reset.setData('retry');menu.addSeparator()
-        remove=menu.addAction('移出当前照片    Del');remove.setData('remove')
+        remove=menu.addAction(tr('移出当前照片    Del'));remove.setData('remove')
         i=self.table.currentRow()
         remove.setEnabled(i>=0 and not self.table.isRowHidden(i))
         clear=menu.addAction(self.clearbtn.text());clear.setData('clear')
@@ -1828,8 +1884,8 @@ class Studio(QWidget):
     def ask_clear(self):
         if self.filtered():
             from PySide6.QtWidgets import QMessageBox
-            if QMessageBox.question(self,'移出整个队列？',
-                  f'将移出全部 {len(self.paths):,} 项，包括筛选隐藏的项目。不会删除磁盘文件。',
+            if QMessageBox.question(self,tr('移出整个队列？'),
+                  tr('将移出全部 {0:,} 项，包括筛选隐藏的项目。不会删除磁盘文件。').format(len(self.paths)),
                   QMessageBox.Yes|QMessageBox.Cancel,QMessageBox.Cancel)!=QMessageBox.Yes:return
         self.clear()
 
@@ -1869,7 +1925,7 @@ class Studio(QWidget):
     def highlight(self,on):
         restyle(self.view,'drop',on);self.artwork.expand(on)
         if self.welcome.isVisible():
-            self.dropHint.setText('松开鼠标即可添加，不会改动原文件。' if on else self.dropMessage)
+            self.dropHint.setText(tr('松开鼠标即可添加，不会改动原文件。') if on else self.dropMessage)
 
     def notify_batch(self,message):
         self.status.setText(message);self.status.show()
@@ -1898,7 +1954,7 @@ class Studio(QWidget):
         valid=[p for p in files if (scanned is not None or p.is_file()) and (is_raw(p) or is_archive(p))]
         if not valid:
             if files:
-                msg='请选择相机 RAW、归档文件或文件夹。'
+                msg=tr('请选择相机 RAW、归档文件或文件夹。')
                 if not self.paths:self.helpLine.setText(msg)
                 else:self.notify_batch(msg)
             return
@@ -1916,7 +1972,7 @@ class Studio(QWidget):
             i=len(self.paths);self.paths.append(p);self.bytes[p]=length;self.table.insertRow(i)
             fmt=p.suffix[1:].upper() if raw else 'RARC' if p.name.lower().endswith('.rawarc.jpg') else 'CR2C'
             display=self.display_path(p)
-            for j,txt in enumerate([display,f'{length/1e6:.2f} MB','等待处理',fmt,'—']):
+            for j,txt in enumerate([display,f'{length/1e6:.2f} MB',tr('等待处理'),fmt,'—']):
                 item=QTableWidgetItem(txt);item.setToolTip(str(p));self.table.setItem(i,j,item)
                 if j>0:item.setForeground(QColor(DIM))
                 else:item.setData(Qt.UserRole+2,(p.name,str(self.rel.get(p) or '') if self.rel.get(p,Path()).parts else ''))
@@ -1932,9 +1988,9 @@ class Studio(QWidget):
             if not before:self.select(0)
             self.request_thumbs()
         if other:
-            self.notify_batch('归档已放入校验队列。' if raw else '原片已放入归档队列。')
+            self.notify_batch(tr('归档已放入校验队列。') if raw else tr('原片已放入归档队列。'))
         elif len(valid)<len(files):
-            self.notify_batch(f'已忽略 {len(files)-len(valid)} 个不支持或不存在的文件。')
+            self.notify_batch(tr('已忽略 {0} 个不支持或不存在的文件。').format(len(files)-len(valid)))
 
     def open_selection(self,args):
         mode=args[0][2:] if args and args[0] in ('--verify','--unpack') else None
@@ -1943,7 +1999,7 @@ class Studio(QWidget):
             self.saved[False]=[]
             self.change(mode)
         self.add(args)
-        if mode and not self.paths and not self.scan:self.helpLine.setText('未选中归档，未执行任何操作。')
+        if mode and not self.paths and not self.scan:self.helpLine.setText(tr('未选中归档，未执行任何操作。'))
 
     def reset_thumbs(self):
         self.thumbs.stop();self.generation+=1
@@ -2112,11 +2168,11 @@ class Studio(QWidget):
         if self.stack.currentIndex()!=1 or self.lastImage is None:return
         # A short inspector can push EXIF below the fold. Keep essential
         # settings beside the image, including in distraction-free mode.
-        caption='机内 JPEG'
+        caption=tr('机内 JPEG')
         if self.photoInfo.isHidden() or self.focusbtn.isChecked() or self.scroll.verticalScrollBar().maximum():
             caption=self.shot.summary() or caption
         elif self.shot.captured:
-            caption+='    ·    拍摄于  '+self.shot.captured
+            caption+=tr('    ·    拍摄于  ')+self.shot.captured
         self.meta.setText(caption)
 
     def show_photo(self,*args):
@@ -2149,14 +2205,14 @@ class Studio(QWidget):
                     self.reveal.stop();self.reveal.start()
                 self.lastImage=p
             self.zoom.show();self.loupe.show()
-            badge='原片' if raw else '仅预览'
-            if i in self.proofs:badge='逐字节匹配'
+            badge=tr('原片') if raw else tr('仅预览')
+            if i in self.proofs:badge=tr('逐字节匹配')
             elif i in self.outputs:
-                badge='仅导出' if self.outputs[i].suffix.lower()=='.jpg' and self.outputs[i]!=p else '内置摘要一致'
+                badge=tr('仅导出') if self.outputs[i].suffix.lower()=='.jpg' and self.outputs[i]!=p else tr('内置摘要一致')
             self.previewStatus.setText(f'{badge}    ·    {self.dims}')
             self.show_shot(shooting_info(p))
         except ERRORS:
-            self.image.reset();self.image.setText('无法读取机内预览');self.lastImage=None
+            self.image.reset();self.image.setText(tr('无法读取机内预览'));self.lastImage=None
             self.show_shot(Shot())
             self.previewStatus.clear();self.meta.setText('');self.zoom.hide();self.loupe.hide()
         self.update_scope()
@@ -2184,7 +2240,7 @@ class Studio(QWidget):
         if hasattr(self,'scope'):self.update_scope()
         if hasattr(self,'table'):
             narrow=self.width()<1080
-            self.query.setPlaceholderText('查找' if narrow else '查找文件或目录')
+            self.query.setPlaceholderText(tr('查找') if narrow else tr('查找文件或目录'))
             self.update_summary()
         if hasattr(self,'thumbPool'):self.request_thumbs()
         if hasattr(self,'delay'):self.delay.start(85)
@@ -2200,16 +2256,16 @@ class Studio(QWidget):
         skip=self.worker.skip if self.worker else {}
         pending=sum(i in skip for i in (self.jobRows or ())[self.processed:])
         failed=max(0,self.processed-len(self.proofs)-len(skip)+pending)
-        parts=[f'剩余 {n-self.processed-pending:,} 张']
-        if skip:parts.append(f'跳过 {len(skip):,} 张')
-        if failed:parts.append(f'失败 {failed:,} 张')
+        parts=[tr('剩余 {0:,} 张').format(n-self.processed-pending)]
+        if skip:parts.append(tr('跳过 {0:,} 张').format(len(skip)))
+        if failed:parts.append(tr('失败 {0:,} 张').format(failed))
         self.liveStats.setText('    ·    '.join(parts))
 
     def start(self):
         if self.scan:return
         if self.worker:
             self.askRecycle=False
-            self.worker.requestInterruption();self.go.setText('正在收尾');self.go.setEnabled(False)
+            self.worker.requestInterruption();self.go.setText(tr('正在收尾'));self.go.setEnabled(False)
             self.sync_batch();return
         if not self.paths or self.go.isHidden() or not self.go.isEnabled() or self.waitingCheck:return
         if self.completedMode:
@@ -2219,7 +2275,7 @@ class Studio(QWidget):
         if not rows:return
         if not ready:
             self.issues.setChecked(True);self.filter_issues()
-            self.status.setText('没有可处理的文件。请检查列表中的原因。');self.status.show()
+            self.status.setText(tr('没有可处理的文件。请检查列表中的原因。'));self.status.show()
             return
         if not self.capacity(ready,recheck=True):
             self.selection_summary()
@@ -2233,18 +2289,18 @@ class Studio(QWidget):
         self.askRecycle=requested
         self.jobRows=rows
         self.matchedBytes=self.packedBytes=0;self.job_metrics()
-        self.table.horizontalHeaderItem(4).setText('归档大小')
+        self.table.horizontalHeaderItem(4).setText(tr('归档大小'))
         for i in rows:
-            cell=self.table.item(i,4);cell.setText('—');cell.setToolTip('尚无输出');cell.setForeground(QColor(DIM))
+            cell=self.table.item(i,4);cell.setText('—');cell.setToolTip(tr('尚无输出'));cell.setForeground(QColor(DIM))
         self.readyRows={}
         self.reset_filter(force=True)
-        self.count.setText(f'本次 {len(rows):,} 张')
+        self.count.setText(tr('本次 {0:,} 张').format(len(rows)))
         for i in rows:self.paint_pick(i)
         self.scroll.verticalScrollBar().setValue(0)
         for b in self.controls:b.setEnabled(False)
         self.progress.show();self.status.show();self.results.hide();self.useOutputs.hide()
-        self.counter.setText(f'已处理 0 / {len(rows):,}')
-        restyle(self.go,'busy',True);self.go.setIcon(icon('stop',LIGHT));self.go.setText(' 本张后停止');self.go.setAccessibleName('本张后停止')
+        self.counter.setText(tr('已处理 0 / {0:,}').format(len(rows)))
+        restyle(self.go,'busy',True);self.go.setIcon(icon('stop',LIGHT));self.go.setText(tr(' 本张后停止'));self.go.setAccessibleName(tr('本张后停止'))
         self.query.setEnabled(False);self.issues.hide();self.sources.setEnabled(False)
         skipped={**self.conflicts,**self.badPreview}
         self.worker=Queue(self.paths,self.action.currentData(),self.folder,self.subdirs,
@@ -2253,11 +2309,11 @@ class Studio(QWidget):
                                  and recycle.supported())
         for i,msg in self.worker.skip.items():
             item=self.table.item(i,2)
-            item.setText(msg.replace('已跳过','将跳过'));item.setForeground(QColor('#ffac83'))
+            item.setText(msg.replace(tr('已跳过'),tr('将跳过')));item.setForeground(QColor('#ffac83'))
         self.update_coverage()
-        self.summary.setText('正在'+TABS['pack' if self.worker.mode.startswith('pack') else self.worker.mode])
+        self.summary.setText(tr('正在')+TABS['pack' if self.worker.mode.startswith('pack') else self.worker.mode])
         self.follow.setChecked(True)
-        if self.worker.mode.startswith('pack'):self.heading.setText('正在归档')
+        if self.worker.mode.startswith('pack'):self.heading.setText(tr('正在归档'))
         self.update_scope()
         self.worker.stage.connect(self.on_stage)
         self.worker.certified.connect(self.on_certified)
@@ -2271,7 +2327,7 @@ class Studio(QWidget):
         for j,(dot,name) in enumerate(self.checkpoints):
             dot.setPixmap(glyph('tick' if j<k else 'target',MINT if j<k else AMBER if j==k else DIM,16))
             name.setStyleSheet('color:'+ (MINT if j<k else LIGHT if j==k else DIM))
-        self.status.setText(('正在压缩','还原检查','逐字节比对','验证通过')[k]+'    ·    '+self.status.fontMetrics().elidedText(self.paths[i].name,Qt.ElideMiddle,152))
+        self.status.setText((tr('正在压缩'),tr('还原检查'),tr('逐字节比对'),tr('验证通过'))[k]+'    ·    '+self.status.fontMetrics().elidedText(self.paths[i].name,Qt.ElideMiddle,152))
         self.sync_batch()
 
     def on_certified(self,i,record):
@@ -2295,10 +2351,10 @@ class Studio(QWidget):
                     self.rel[out]=self.subdirs.get(self.paths[i],Path())
                     if i in self.proofs:
                         cell=self.table.item(i,4);size=self.proofs[i]['archive_B']
-                        cell.setText(f'{size/1e6:.2f} MB');cell.setToolTip(f'{size:,} 字节');cell.setForeground(QColor(LIGHT))
+                        cell.setText(f'{size/1e6:.2f} MB');cell.setToolTip(tr('{0:,} 字节').format(size));cell.setForeground(QColor(LIGHT))
             self.update_coverage()
-            self.counter.setText(f'已处理 {self.processed:,} / {len(self.jobRows):,}    ·    成功 {len(self.outputs):,}')
-            if self.worker.mode.startswith('pack'):self.summary.setText(f'{len(self.proofs)} 张逐字节匹配')
+            self.counter.setText(tr('已处理 {0:,} / {1:,}    ·    成功 {2:,}').format(self.processed, len(self.jobRows), len(self.outputs)))
+            if self.worker.mode.startswith('pack'):self.summary.setText(tr('{0} 张逐字节匹配').format(len(self.proofs)))
             target=round(1000*len(self.outputs)/len(self.jobRows))
             if motion_enabled():
                 self.slide.stop();self.slide.setStartValue(self.progress.value());self.slide.setEndValue(target);self.slide.start()
@@ -2308,7 +2364,7 @@ class Studio(QWidget):
             self.active=i;self.phase=''
             if self.follow.isChecked():self.select(i)
             name=self.status.fontMetrics().elidedText(self.paths[i].name,Qt.ElideMiddle,185)
-            self.status.setText('处理中  ·  '+name)
+            self.status.setText(tr('处理中  ·  ')+name)
             self.sync_batch()
             self.request_thumbs()
 
@@ -2318,53 +2374,53 @@ class Studio(QWidget):
         if self.askRecycle:
             self.recyclePlan=recycle.complete_batch(self.worker,self.outputs,self.proofs)
             if not self.recyclePlan:
-                self.recycleNote='原片已保留'
+                self.recycleNote=tr('原片已保留')
             self.askRecycle=False
         if stopped:
             for i in self.jobRows:
                 item=self.table.item(i,2)
-                if item.text()=='等待处理':item.setText('未处理')
+                if item.text()==tr('等待处理'):item.setText(tr('未处理'))
         self.worker.deleteLater();self.worker=None
         for b in self.controls+[self.go]:b.setEnabled(True)
         restyle(self.go,'busy',False)
         self.mode_changed()
         n=len(self.outputs);total=len(self.jobRows)
         if not self.completedMode.startswith('pack'):
-            verb={'verify':'校验','unpack':'还原','preview':'导出'}[self.completedMode]
-            self.heading.setText(('已停止 · ' if stopped else '')+f'{verb}成功 {n:,} 张')
-        self.summary.setText(('已停止' if stopped else '处理完成')+f'    ·    成功 {n} 张')
-        self.counter.setText(f'已处理 {self.processed:,} / {total:,}')
+            verb={'verify':tr('校验'),'unpack':tr('还原'),'preview':tr('导出')}[self.completedMode]
+            self.heading.setText((tr('已停止 · ') if stopped else '')+tr('{0}成功 {1:,} 张').format(verb, n))
+        self.summary.setText((tr('已停止') if stopped else tr('处理完成'))+tr('    ·    成功 {0} 张').format(n))
+        self.counter.setText(tr('已处理 {0:,} / {1:,}').format(self.processed, total))
         self.slide.stop();self.progress.setValue(round(1000*n/total) if total else 0)
-        self.progress.setToolTip(f'成功 {n:,} / 共 {total:,} 张')
+        self.progress.setToolTip(tr('成功 {0:,} / 共 {1:,} 张').format(n, total))
         restyle(self.progress,'complete',n==total)
         msg=''
         if n<total:
-            self.failures.setText(f'{total-n:,} 张未完成  ·  查看原因')
+            self.failures.setText(tr('{0:,} 张未完成  ·  查看原因').format(total-n))
             self.failures.show()
-        if stopped:msg=f'剩余 {total-self.processed} 张未处理。'
-        elif n==total and self.completedMode=='verify':msg='归档内置的原片摘要全部一致。'
+        if stopped:msg=tr('剩余 {0} 张未处理。').format(total-self.processed)
+        elif n==total and self.completedMode=='verify':msg=tr('归档内置的原片摘要全部一致。')
         if self.completedMode.startswith('pack'):
             self.snapshot_report();self.update_coverage()
-            self.heading.setText('已停止' if stopped else '归档完成' if n==total else '部分未完成' if n else '归档未完成')
-            self.summary.setText(f'{len(self.proofs)} 张逐字节匹配')
-            if n!=total:self.summary.setText(f'验证通过 {n:,}   ·   未归档 {total-n:,}')
+            self.heading.setText(tr('已停止') if stopped else tr('归档完成') if n==total else tr('部分未完成') if n else tr('归档未完成'))
+            self.summary.setText(tr('{0} 张逐字节匹配').format(len(self.proofs)))
+            if n!=total:self.summary.setText(tr('验证通过 {0:,}   ·   未归档 {1:,}').format(n, total-n))
             self.scroll.verticalScrollBar().setValue(0)
             if self.proofs:
                 before=sum(r['source_B']+r.get('xmp_B',0) for r in self.proofs.values())
                 after=sum(r['archive_B'] for r in self.proofs.values())
                 ratio=(before-after)*100/before
-                change='节省' if ratio>=0 else '增加'
+                change=tr('节省') if ratio>=0 else tr('增加')
                 self.results.show()
-                self.ratioTitle.setText('空间节省' if ratio>=0 else '体积增加')
+                self.ratioTitle.setText(tr('空间节省') if ratio>=0 else tr('体积增加'))
                 self.savings.setText(f'{abs(ratio):.2f}%')
                 restyle(self.savings,'growth',ratio<0)
                 self.bars.set_totals(before,after)
-                self.reduction.setText(f'{change} {abs(before-after)/1e6:.2f} MB    ·    {n} 张已归档')
+                self.reduction.setText(tr('{0} {1:.2f} MB    ·    {2} 张已归档').format(change, abs(before-after)/1e6, n))
                 self.savings.setAccessibleName(f'{change} {abs(ratio):.2f}%')
-                self.useOutputs.setText(f' 校验 {n} 份归档');self.useOutputs.show()
+                self.useOutputs.setText(tr(' 校验 {0} 份归档').format(n));self.useOutputs.show()
                 self.go.hide()
             else:
-                self.go.setText(' 重新设置');self.go.setEnabled(True)
+                self.go.setText(tr(' 重新设置'));self.go.setEnabled(True)
         self.status.setText(msg);self.status.setVisible(bool(msg))
         self.refresh_totals()
         if self.completedMode.startswith('pack'):
@@ -2412,14 +2468,14 @@ class Studio(QWidget):
         out=self.outputs.get(self.table.currentRow(),next(iter(self.outputs.values())))
         location=self.folder if self.folder and not self.expanded else out.parent
         if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(location))):
-            self.notify_batch('无法打开输出文件夹。')
+            self.notify_batch(tr('无法打开输出文件夹。'))
 
     def closeEvent(self,e):
         if self.scan:
             self.cancel_scan();e.ignore();return
         if self.worker:
             self.askRecycle=False
-            self.worker.requestInterruption();self.status.setText('当前照片完成后停止，请稍后关闭。');e.ignore()
+            self.worker.requestInterruption();self.status.setText(tr('当前照片完成后停止，请稍后关闭。'));e.ignore()
         else:
             self.reset_thumbs();self.thumbPool.waitForDone()
             e.accept()

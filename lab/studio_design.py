@@ -1,4 +1,8 @@
 """Rawfold: native archive controls and optional preview views."""
+if __package__:
+    from .studio_i18n import tr
+else:
+    from studio_i18n import tr
 from functools import lru_cache
 from math import cos, sin, pi
 from PySide6.QtCore import Qt, QSize, QRectF, QPointF, QRect, QEvent, QVariantAnimation, QEasingCurve
@@ -315,14 +319,16 @@ class SizeBars(QWidget):
     def paintEvent(self,e):
         p=QPainter(self);p.setRenderHint(QPainter.Antialiasing)
         w=self.width();maximum=max(self.before,self.after,1)
-        for row,(name,n,color) in enumerate([('原片',self.before,'#9299a2'),('归档',self.after,MINT)]):
+        rows=[(tr('原片'),self.before,'#9299a2'),(tr('归档'),self.after,MINT)]
+        x=max(39,max(p.fontMetrics().horizontalAdvance(name) for name,_,_ in rows)+9)
+        for row,(name,n,color) in enumerate(rows):
             y=row*27
-            p.setPen(QColor('#c3c7cd'));p.drawText(0,y,40,23,Qt.AlignLeft|Qt.AlignVCenter,name)
-            p.drawText(35,y,w-35,23,Qt.AlignRight|Qt.AlignVCenter,f'{n/1e6:,.2f} MB')
-            end=w-42-max(98,p.fontMetrics().horizontalAdvance(f'{maximum/1e6:,.2f} MB')+10)
+            p.setPen(QColor('#c3c7cd'));p.drawText(0,y,x,23,Qt.AlignLeft|Qt.AlignVCenter,name)
+            p.drawText(x,y,w-x,23,Qt.AlignRight|Qt.AlignVCenter,f'{n/1e6:,.2f} MB')
+            end=w-x-3-max(98,p.fontMetrics().horizontalAdvance(f'{maximum/1e6:,.2f} MB')+10)
             p.setPen(Qt.NoPen);p.setBrush(QColor('#383a40'))
-            p.drawRoundedRect(QRectF(39,y+9,end,6),3,3)
-            p.setBrush(QColor(color));p.drawRoundedRect(QRectF(39,y+9,end*n/maximum,6),3,3)
+            p.drawRoundedRect(QRectF(x,y+9,end,6),3,3)
+            p.setBrush(QColor(color));p.drawRoundedRect(QRectF(x,y+9,end*n/maximum,6),3,3)
         p.end()
 
 class PanArea(QScrollArea):
@@ -350,7 +356,7 @@ class Scope(QWidget):
         super().__init__()
         self.bins=[]
         self.setFixedHeight(96)
-        self.setToolTip('机内预览的 RGB 直方图（采样，不代表 RAW 曝光）')
+        self.setToolTip(tr('机内预览的 RGB 直方图（采样，不代表 RAW 曝光）'))
     def measure(self,pix):
         image=pix.toImage().scaled(234,156,Qt.KeepAspectRatio,Qt.SmoothTransformation)
         image=image.convertToFormat(QImage.Format_RGBA8888)
@@ -365,7 +371,7 @@ class Scope(QWidget):
         if not self.bins:return
         p=QPainter(self);p.setRenderHint(QPainter.Antialiasing)
         w=self.width();h=self.height()
-        p.setPen(QColor(DIM));p.drawText(0,0,w,18,Qt.AlignLeft|Qt.AlignVCenter,'预览直方图')
+        p.setPen(QColor(DIM));p.drawText(0,0,w,18,Qt.AlignLeft|Qt.AlignVCenter,tr('预览直方图'))
         colors=['#ef7677','#66d9aa','#639cff']
         for i,color in enumerate(colors):
             p.setPen(Qt.NoPen);p.setBrush(QColor(color));p.drawEllipse(QPointF(w-29+i*12,9),3.1,3.1)
@@ -389,10 +395,10 @@ class StatusDelegate(QStyledItemDelegate):
         super().initStyleOption(opt,index)
         if opt.rect.width()>=210:return
         text=opt.text.split('   ',1)[0]
-        if text.startswith('逐字节匹配 · '):text='匹配  '+text.partition(' · ')[2]
-        opt.text=(text.replace('无可用机内 JPEG，','无预览 · ')
-                      .replace('同名文件已存在，','同名 · ')
-                      .replace('已还原 · 时间与属性一致','还原与时间一致'))
+        if text.startswith(tr('逐字节匹配 · ')):text=tr('匹配  ')+text.partition(' · ')[2]
+        opt.text=(text.replace(tr('无可用机内 JPEG，'),tr('无预览 · '))
+                      .replace(tr('同名文件已存在，'),tr('同名 · '))
+                      .replace(tr('已还原 · 时间与属性一致'),tr('还原与时间一致')))
         opt.textElideMode=Qt.ElideRight
 
 class FileDelegate(PickDelegate):
@@ -453,7 +459,7 @@ class FilmDelegate(PickDelegate):
             p.setClipping(False)
         if not image or image.isNull():
             p.setPen(QColor('#ffb386' if index.data(Qt.UserRole+3) else '#848994'))
-            p.drawText(r,Qt.AlignCenter,'无可用预览' if index.data(Qt.UserRole+3) else '读取中…')
+            p.drawText(r,Qt.AlignCenter,tr('无可用预览') if index.data(Qt.UserRole+3) else tr('读取中…'))
         if sheet:self.draw_pick(p,opt,index)
         status=index.data(Qt.UserRole)
         if status:
@@ -471,7 +477,7 @@ class FilmDelegate(PickDelegate):
         caption=QRectF(r.left()+2,r.bottom()+4,r.width()-4,20)
         if sheet:
             if index.data(Qt.UserRole+4):extra='XMP  ·  '+str(index.data(Qt.UserRole+4))
-            if status=='skip':extra='将跳过'
+            if status=='skip':extra=tr('将跳过')
             if extra:
                 text=opt.fontMetrics.elidedText(index.data(),Qt.ElideMiddle,int(r.width())-14-opt.fontMetrics.horizontalAdvance(extra))
             p.drawText(caption,Qt.AlignLeft|Qt.AlignVCenter,text)

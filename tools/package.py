@@ -79,7 +79,7 @@ guide=(root/'lab/STUDIO.md').read_text(encoding='utf8').replace('../benchmarks/1
 bench=folder/'Bench'
 for rel in ('tools/canon10.py','tools/benchmark_figures.py','docs/savings-10.svg','docs/savings-10-zh.svg',
             'docs/canon-10.svg','docs/canon-10-zh.svg','tools/audit_studio08.py','tools/brand_benchmark.py','tools/fuji_guidance.py','tools/cameras08.py','tools/release08_check.py','lab/studio_proof.py',
-            'tools/release_benchmark.py','tools/digikam92.py','tools/paired.py','lab/raw_record.py',
+            'tools/release_benchmark.py','tools/digikam92.py','tools/paired.py','lab/raw_record.py','lab/studio_i18n.py',
             'results/base/sources.csv','results/base/previews-5D3.csv','evidence/fixed5d3/proof/runs.csv',
             'benchmarks/07/cameras.csv','benchmarks/07/environment.json','benchmarks/07/runs.csv',
             'benchmarks/07/summary.csv','benchmarks/07/preview.csv','benchmarks/07/BENCHMARK.md',

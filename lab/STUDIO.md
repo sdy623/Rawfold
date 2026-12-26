@@ -1,4 +1,18 @@
-# Rawfold 0.1.0 · Build 16 · Lossless RAW compression / 相机 RAW 无损压缩归档
+# Rawfold 0.1.0 · Build 17 · Lossless RAW compression / 相机 RAW 无损压缩归档
+
+## English
+
+**Language:** Open **••• → Language / 语言 → English** or **简体中文**. A fresh installation uses Simplified Chinese on Chinese Windows, English otherwise. Your choice is stored per user. The empty start screen switches immediately. If you have a queue or a report, the change applies on the next launch. Finish your batch and save any reports before closing.
+
+1. **Archive**: drop a RAW folder or use **Add folder**. Check the count and XMP sidecars. Choose **Standard** for speed or **Maximum** for space, then **Choose folder** and **Archive**. The app test-restores each file and compares bytes, SHA-256, timestamps and supported flags before saving. Existing files are not overwritten.
+2. **Details**: check skipped items, filter files, or double-click a photo for EXIF and the camera JPEG. A working preview alone does not prove the archive can be restored.
+3. **Verify**: drop archives to check recovery and embedded checksums without the original RAW. **Restore** saves the originals and any included XMPs to a chosen folder. Legacy CR2C archives have no Windows timestamps.
+4. Keep originals and an independent backup. Treat archive JPEGs as read-only. Never resave, rotate or tag them in place. Recycling is off by default and requires a second confirmation after the entire batch passes. XMP files stay in place.
+5. **••• → Compression feedback** saves a local summary. Do not share the full verification JSON: it may contain private names and paths.
+
+## 简体中文
+
+**界面语言：** 右上角 **••• → Language / 语言 → 简体中文** 或 **English**。首次打开按 Windows 显示语言选择（中文系统用简体中文，其他系统用英文），之后记住当前用户的选择。空队列可立即切换；已有队列或核验报告时下次启动生效。请先完成任务并保存报告。
 
 Windows x64 · GNU GPL v3（GPL-3.0-only），当前为未签名的实验版本。单文件版可直接打开，运行时会临时展开；安装版仅安装至当前用户，便携 ZIP 请完整解压。请保留原片与独立备份。[Benchmark · English / 中文](../benchmarks/10/BENCHMARK.md)
 

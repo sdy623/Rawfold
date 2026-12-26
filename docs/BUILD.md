@@ -1,6 +1,6 @@
 # Building Rawfold
 
-[English README](../README.md) · [简体中文](#中文) · [Format and compatibility](../FORMAT-LAB.md) · [Package checks](../benchmarks/16/windows-010-build16.log)
+[English README](../README.md) · [简体中文](#中文) · [Format and compatibility](../FORMAT-LAB.md) · [Package checks](../benchmarks/17/windows-010-build17.log)
 
 Target: **Windows x64**, CPython 3.12, Zig 0.13.0, PySide6 Essentials 6.12.1. Run PowerShell from the project root. The desktop app and the CLI share the same C++20 engine.
 
@@ -67,18 +67,20 @@ foreach ($cpu in 'avx2','vnni') {
     & $py tools/build.py --stage raw10 --simd $cpu
     if ($LASTEXITCODE) { throw "Compilation failed: $cpu" }
 }
-& $py tools/package.py Rawfold010b16Release --stage raw10 --onefile
+& $py tools/package.py Rawfold010b17Release --stage raw10 --onefile
 if ($LASTEXITCODE) { throw 'Freezing failed' }
 ```
 
-The app folder is `build/Rawfold010b16Release/dist/Rawfold`. Keep it intact. To generate the MSI, ZIP, standalone EXE and SHA-256 list, extract [WiX 3.14.1](https://github.com/wixtoolset/wix3/releases/tag/wix3141rtm) `wix314-binaries.zip` into `build/wix314`. The tested toolset ZIP had SHA-256 `6ac824e1642d6f7277d0ed7ea09411a508f6116ba6fae0aa5f2c7daa2ff43d31`. Windows Installer must be available for ICE validation.
+The app folder is `build/Rawfold010b17Release/dist/Rawfold`. Keep it intact. To generate the MSI, ZIP, standalone EXE and SHA-256 list, extract [WiX 3.14.1](https://github.com/wixtoolset/wix3/releases/tag/wix3141rtm) `wix314-binaries.zip` into `build/wix314`. The tested toolset ZIP had SHA-256 `6ac824e1642d6f7277d0ed7ea09411a508f6116ba6fae0aa5f2c7daa2ff43d31`. Windows Installer must be available for ICE validation.
 
 ```powershell
-& $py tools/windows_release.py build/Rawfold010b16Release --wix build/wix314
+& $py tools/windows_release.py build/Rawfold010b17Release --wix build/wix314
 if ($LASTEXITCODE) { throw 'Packaging failed' }
 ```
 
-Output: `build/Rawfold-0.1.0-build16-Windows-x64/`. Use a new stage and `--out build/<new-name>` for a repeat. [Release identity](../lab/app_version.py): product 0.1.0, file version 0.1.0.16, build 16. The [original Build 15 source](https://github.com/sdy623/Rawfold/tree/a7d0ac7de962d078169d555ad4ff279f67502428) remains in history. Build 16 uses a distinct MSI ProductCode and detects the prior per-user package under the same UpgradeCode. The MSI checks used administrative extraction and table inspection, **not** a live install, upgrade or uninstall. The release includes the optional Nikon demo. A fresh build can have different digests.
+Output: `build/Rawfold-0.1.0-build17-Windows-x64/`. Use a new stage and `--out build/<new-name>` for a repeat. [Release identity](../lab/app_version.py): product 0.1.0, file version 0.1.0.17, build 17. The [Build 16 source](https://github.com/sdy623/Rawfold/tree/f7f70e493e69b793f761a56a9cbf8520a6b521d4) remains available. Build 17 keeps the same UpgradeCode and has a distinct ProductCode. The current-user upgrade from Build 16 was tested on Windows x64. The release includes the optional Nikon demo. A fresh build can have different digests.
+
+Run `python -B tools/language_test.py -v` with the desktop dependencies installed to check translations, preferences and queue protection. To test a particular launch language, set `$env:RAWFOLD_LANG='en'` or `'zh'` for that process. Unset it to use the saved choice or Windows display language.
 
 ## 中文
 

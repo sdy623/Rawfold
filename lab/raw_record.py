@@ -1,4 +1,8 @@
 """RARC1/RARC2 directory fields. Only the native decoder checks content by SHA-256."""
+if __package__:
+    from .studio_i18n import tr
+else:
+    from studio_i18n import tr
 import os,struct
 from pathlib import Path
 from datetime import datetime,timezone
@@ -11,7 +15,7 @@ XMP=struct.Struct('<IIQQQIII32s')
 def side_path(path,form):
     if form==1:return path.with_suffix('.xmp')
     if form==2:return Path(str(path)+'.xmp')
-    raise ValueError('无效的 XMP 类型')
+    raise ValueError(tr('无效的 XMP 类型'))
 def sidecars(path):
     return {k:side_path(path,k) for k in (1,2) if os.path.lexists(side_path(path,k))}
 def side_snapshot(path):
@@ -31,34 +35,34 @@ def read_record(path):
         kind,raw,prefix,pos,length,attrs,c,m,a,original,magic,_=FIXED.unpack(f.read(FIXED.size))
         if magic not in (b'RARC\x01\r\n\x1a',b'RARC\x02\r\n\x1a'):return None
         if not (0<length<=1024 and prefix+length+FIXED.size<size and kind<=3 and attrs&~(ATTR_MASK if magic[4]==2 else 33)==0):
-            raise ValueError('归档文件信息损坏')
+            raise ValueError(tr('归档文件信息损坏'))
         f.seek(-FIXED.size-length,os.SEEK_END)
         name=f.read(length).decode('utf8')
         if Path(name).suffix.lower() not in TYPES or any(t in name for t in '/\\:\0'):
-            raise ValueError('无效的原始文件名')
+            raise ValueError(tr('无效的原始文件名'))
         sides=[];total=FIXED.size+length
         if magic[4]==2:
             stop=size-total-4;f.seek(stop)
             block=int.from_bytes(f.read(4),'little')
-            if not 8<=block<=min(size-total-prefix-1,34<<20):raise ValueError('XMP 目录损坏')
+            if not 8<=block<=min(size-total-prefix-1,34<<20):raise ValueError(tr('XMP 目录损坏'))
             total+=block;f.seek(size-total)
             count=int.from_bytes(f.read(4),'little')
-            if count>2:raise ValueError('XMP 数量异常')
+            if count>2:raise ValueError(tr('XMP 数量异常'))
             for _ in range(count):
-                if f.tell()+XMP.size>stop:raise ValueError('XMP 截断')
+                if f.tell()+XMP.size>stop:raise ValueError(tr('XMP 截断'))
                 form,attr,ct,mt,at,n,z,s,h=XMP.unpack(f.read(XMP.size))
                 if not (form in (1,2) and (not sides or form>sides[-1]['form']) and
                         not attr&~ATTR_MASK and n<=16<<20 and 1<=s<=1024 and f.tell()+s+z<=stop):
-                    raise ValueError('XMP 信息损坏')
+                    raise ValueError(tr('XMP 信息损坏'))
                 file=f.read(s).decode('utf8')
-                if any(t in file for t in '/\\:\0'):raise ValueError('XMP 名称无效')
+                if any(t in file for t in '/\\:\0'):raise ValueError(tr('XMP 名称无效'))
                 sides.append(dict(form=form,filename=file,created=ct,modified=mt,accessed=at,attributes=attr,
                                   source_B=n,source_sha256=h.hex()))
                 f.seek(z,os.SEEK_CUR)
-            if f.tell()!=stop:raise ValueError('XMP 目录长度异常')
+            if f.tell()!=stop:raise ValueError(tr('XMP 目录长度异常'))
         codec={0:'CR2',1:'RAW · Deflate',2:'RAW · Store'}.get(kind)
         if kind==3:
-            if size-total-prefix<32:raise ValueError('传感器数据截断')
+            if size-total-prefix<32:raise ValueError(tr('传感器数据截断'))
             f.seek(prefix);code=int.from_bytes(f.read(4),'little')
             codec={1:'ARW Bayer',2:'ARW2 Block',3:'NEF Bayer',4:'NEF Huffman',5:'RAF X-Trans',
                    6:'RAF Rice',17:'ARW Bayer NN',19:'NEF Bayer NN',20:'NEF Huffman NN',
@@ -80,7 +84,7 @@ def target_name(p,mode):
     if mode.startswith('pack'):
         return p.stem+'.CR2C.JPG' if p.suffix.lower()=='.cr2' else p.name+'.RAWARC.JPG'
     if mode=='verify':return p.name
-    if not is_archive(p):raise ValueError('请添加归档文件')
+    if not is_archive(p):raise ValueError(tr('请添加归档文件'))
     base=p.name[:-len(next(s for s in ARCHIVES if p.name.lower().endswith(s)))]
     if mode=='preview':return base+'.preview.JPG'
     rec=read_record(p)

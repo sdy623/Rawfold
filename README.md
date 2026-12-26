@@ -1,10 +1,10 @@
 <p align="center"><img src="docs/mark.svg" width="50" alt=""></p>
 <h1 align="center">Rawfold</h1>
 <p align="center"><strong>Lossless camera RAW archives you can browse like JPEGs.</strong></p>
-<p align="center"><strong><a href="https://github.com/sdy623/Rawfold/releases/tag/v0.1.0">Download v0.1.0</a></strong> · Build 16 &nbsp; / &nbsp; Windows x64 &nbsp; / &nbsp; <a href="LICENSE">GPL v3</a></p>
+<p align="center"><strong><a href="https://github.com/sdy623/Rawfold/releases/tag/v0.1.0">Download v0.1.0</a></strong> · Build 17 &nbsp; / &nbsp; Windows x64 &nbsp; / &nbsp; <a href="LICENSE">GPL v3</a></p>
 <p align="center"><a href="README.zh-CN.md">简体中文</a> &nbsp; · &nbsp; <a href="#quick-start">Quick start</a> &nbsp; · &nbsp; <a href="#exif-preview">EXIF preview</a> &nbsp; · &nbsp; <a href="#benchmarks">Benchmarks</a> &nbsp; · &nbsp; <a href="docs/BUILD.md">Build</a> &nbsp; · &nbsp; <a href="FORMAT-LAB.md">Format</a></p>
 
-<p align="center"><img src="docs/rawfold-start-15.png" width="49%" alt="Add a folder or drop a memory card into Rawfold"> <img src="docs/receipt.png" width="49%" alt="Three NEFs archived and verified; originals kept"></p>
+<p align="center"><img src="docs/rawfold-start-17-en.png" width="49%" alt="Add a folder or drop a memory card into Rawfold"> <img src="docs/rawfold-queue-17-en.png" width="49%" alt="Choose Standard or Maximum lossless compression"></p>
 
 Rawfold turns each RAW and its matching XMP sidecars into **one self-contained file**. Browse the camera's full embedded JPEG in digiKam. When you need to edit the photo, restore the original RAW and sidecars with Rawfold. No catalog, external dictionary or cloud service is required.
 
@@ -14,27 +14,27 @@ Before saving an archive, Rawfold restores it in a separate process, compares th
 
 ## Quick start
 
-Choose one **Windows x64** download. The desktop UI is in Simplified Chinese. The CLI uses English commands.
+Choose one **Windows x64** download. All three packages include **English and Simplified Chinese**. Open **••• → Language / 语言 → English** to switch. The app follows the Windows display language on first launch: Chinese uses Simplified Chinese; all other languages use English. Your choice is saved. With a batch or report open, the change takes effect next launch.
 
 | Download | Size | How to run |
 |---|---:|---|
-| [Standalone EXE](https://github.com/sdy623/Rawfold/releases/download/v0.1.0/Rawfold-0.1.0-build16-Windows-x64-Standalone.exe) | 82.6 MiB | Run without installing. The app unpacks to a temporary folder at startup. |
-| [Setup MSI](https://github.com/sdy623/Rawfold/releases/download/v0.1.0/Rawfold-0.1.0-build16-Windows-x64-Setup.msi) | 70.5 MiB | Install for the current user, then open **Rawfold** from Start. |
-| [Portable ZIP](https://github.com/sdy623/Rawfold/releases/download/v0.1.0/Rawfold-0.1.0-build16-Windows-x64-Portable.zip) | 78.5 MiB | Extract the entire folder and run **Rawfold.exe**. Includes the CLI and offline benchmarks. |
+| [Standalone EXE](https://github.com/sdy623/Rawfold/releases/download/v0.1.0/Rawfold-0.1.0-build17-Windows-x64-Standalone.exe) | 82.6 MiB | Run without installing. The app unpacks to a temporary folder at startup. |
+| [Setup MSI](https://github.com/sdy623/Rawfold/releases/download/v0.1.0/Rawfold-0.1.0-build17-Windows-x64-Setup.msi) | 70.5 MiB | Install for the current user, then open **Rawfold** from Start. |
+| [Portable ZIP](https://github.com/sdy623/Rawfold/releases/download/v0.1.0/Rawfold-0.1.0-build17-Windows-x64-Portable.zip) | 78.6 MiB | Extract the entire folder and run **Rawfold.exe**. Includes the CLI and offline benchmarks. |
 
 This experimental build is unsigned. [SHA-256 checksums](https://github.com/sdy623/Rawfold/releases/download/v0.1.0/SHA256SUMS.txt) · [Release notes](https://github.com/sdy623/Rawfold/releases/tag/v0.1.0) · [Build from source](docs/BUILD.md)
 
-1. Select **归档** (Archive). Drop a folder or click **添加文件夹**. Check the RAW and XMP counts.
-2. Pick a separate destination under **保存位置**. Choose **高压缩** (High) for size or **标准压缩** (Standard) for speed. Both are lossless.
-3. Click **归档 N 张**. Review any skipped files. Use **校验** to check an archive or **还原** to restore into an empty folder.
+1. Select **Archive**. Drop a folder or click **Add folder**. Check the RAW and XMP counts.
+2. Pick a separate destination under **Save to**. Choose **Maximum** for size or **Standard** for speed. Both are lossless.
+3. Click **Archive N**. Review any skipped files. Use **Verify** to check an archive or **Restore** to restore into an empty folder.
 
-Originals stay in place by default. An optional move to the Windows Recycle Bin requires a fully verified batch and a second confirmation. It targets RAW files only, never XMPs. [Desktop guide in Chinese](lab/STUDIO.md) · [About](docs/rawfold-about-16.png)
+Originals stay in place by default. An optional move to the Windows Recycle Bin requires a fully verified batch and a second confirmation. It targets RAW files only, never XMPs. [Desktop guide](lab/STUDIO.md) · [About](docs/rawfold-about-17-en.png)
 
 ### EXIF preview
 
-Double-click a file in **文件明细** (File details). The camera, lens, focal length, aperture, shutter speed and ISO appear below the histogram. The time under the image is the camera's capture time, not the file creation time.
+Double-click a file in **Details**. The camera, lens, focal length, aperture, shutter speed and ISO appear below the histogram. The time under the image is the camera's capture time, not the file creation time.
 
-![Build 16 reading Nikon D750 shooting data directly from a Rawfold archive: 35 mm, f/1.8, 1/30 s, ISO 100](docs/rawfold-exif-16.png)
+![Build 17 reading Nikon D750 shooting data directly from a Rawfold archive: 35 mm, f/1.8, 1/30 s, ISO 100](docs/rawfold-exif-17-en.png)
 
 This [Nikon D750 sample](benchmarks/08/inputs.csv) opens from the archive alone. No original or re-encoding is needed. A lens may be identified only by its optical specifications. Missing values appear as **—**. [See the EXIF checks](benchmarks/16/preview-exif.md).
 
@@ -99,7 +99,7 @@ Dedicated paths cover selected Canon CR2, 14-bit Sony ARW, Nikon NEF and Fujifil
 
 ## Report a poor result
 
-Choose **••• → 反馈压缩效果…** to [save a local Markdown summary](docs/feedback-010-b15.png). It groups sizes by format and codec without filenames, paths, photos or digests. The full verification JSON is private. [Report guidelines](CONTRIBUTING.md) · [Optional Codex skill](skills/rawfold-report/SKILL.md)
+Choose **••• → Compression feedback…** to [save a local Markdown summary](docs/rawfold-feedback-17-en.png). It groups sizes by format and codec without filenames, paths, photos or digests. The full verification JSON is private. [Report guidelines](CONTRIBUTING.md) · [Optional Codex skill](skills/rawfold-report/SKILL.md)
 
 ## License
 

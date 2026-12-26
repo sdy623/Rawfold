@@ -1,4 +1,8 @@
 """Small-window presentation of Studio's queue. No second worker or output plan."""
+if __package__:
+    from .studio_i18n import tr
+else:
+    from studio_i18n import tr
 from itertools import islice
 from PySide6.QtCore import Qt, QRectF, QSize, QPoint
 from PySide6.QtGui import QIcon, QPainter, QPainterPath
@@ -88,7 +92,7 @@ class Destination(Button):
     def describe(self, path):
         self.path = path
         self.name.setText(short_path(path, self.name.fontMetrics(), max(80,self.width()-56))
-                          if path else '各自的原文件夹')
+                          if path else tr('各自的原文件夹'))
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -134,17 +138,17 @@ class RecycleDialog(QDialog):
         self.resize(542, 372)
         content = layout(self, vertical=True, gap=12)
         content.setContentsMargins(24, 24, 24, 24)
-        self.heading = QLabel(f'将 {len(tickets):,} 张原片移至回收站？')
+        self.heading = QLabel(tr('将 {0:,} 张原片移至回收站？',len(tickets)).format(len(tickets)))
         self.heading.setObjectName('title')
         content.addWidget(self.heading)
-        note = QLabel('只移动已验证的 RAW，归档和 XMP 不动。请先确认有独立备份。')
+        note = QLabel(tr('只移动已验证的 RAW，归档和 XMP 不动。请先确认有独立备份。'))
         note.setWordWrap(True)
         note.setObjectName('intro')
         content.addWidget(note)
         files = self.files = QListWidget()
         files.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         files.setFocusPolicy(Qt.StrongFocus)
-        files.setAccessibleName('将移至系统回收站的原片完整路径')
+        files.setAccessibleName(tr('将移至系统回收站的原片完整路径'))
         files.setUniformItemSizes(True)
         files.setTextElideMode(Qt.ElideMiddle)
         files.setSelectionMode(QListWidget.NoSelection)
@@ -154,19 +158,19 @@ class RecycleDialog(QDialog):
             item.setData(Qt.AccessibleTextRole, str(t.source))
             files.addItem(item)
         content.addWidget(files, 1)
-        self.status = QLabel('确认后再次核对。移入回收站不会立即释放磁盘空间。')
+        self.status = QLabel(tr('确认后再次核对。移入回收站不会立即释放磁盘空间。'))
         self.status.setObjectName('plain')
         self.status.setTextFormat(Qt.PlainText)
         self.status.setWordWrap(True)
         content.addWidget(self.status)
         actions = layout(gap=10)
         actions.addStretch()
-        self.keep = button('保留原片', self.reject, 'secondary')
-        self.keep.setFixedSize(120, 44)
+        self.keep = button(tr('保留原片'), self.reject, 'secondary')
+        self.keep.setFixedSize(max(120,self.keep.sizeHint().width()), 44)
         self.keep.setDefault(True)
         self.keep.setFocus()
         actions.addWidget(self.keep)
-        self.confirm = button('移至回收站', self.begin, 'recycle')
+        self.confirm = button(tr('移至回收站'), self.begin, 'recycle')
         self.confirm.setAutoDefault(False)
         self.confirm.setFixedSize(148, 44)
         actions.addWidget(self.confirm)
@@ -179,8 +183,8 @@ class RecycleDialog(QDialog):
             return
         self.confirm.setEnabled(False)
         self.confirm.hide()
-        self.keep.setText('停止')
-        self.heading.setText('正在核对本批原片')
+        self.keep.setText(tr('停止'))
+        self.heading.setText(tr('正在核对本批原片'))
         self.job = recycle.RecycleJob(self.tickets)
         self.job.progress.connect(self.progress)
         self.job.finished.connect(self.accept)
@@ -195,7 +199,7 @@ class RecycleDialog(QDialog):
         if self.job:
             self.job.requestInterruption()
             self.keep.setEnabled(False)
-            self.keep.setText('正在停止')
+            self.keep.setText(tr('正在停止'))
         else:
             super().reject()
 
@@ -231,12 +235,12 @@ class BatchView(QWidget):
         caption.addWidget(self.meta)
         caption.addStretch()
         self.add = button('', self.add_menu, 'append', 'plus')
-        self.files = button('文件明细', self.open_files, 'quiet', 'right')
+        self.files = button(tr('文件明细'), self.open_files, 'quiet', 'right')
         self.files.setLayoutDirection(Qt.RightToLeft)
         self.files.setFixedHeight(36)
         self.add.setFixedSize(36,36)
-        self.add.setAccessibleName('继续添加文件或文件夹')
-        self.add.setToolTip('继续添加文件或文件夹')
+        self.add.setAccessibleName(tr('继续添加文件或文件夹'))
+        self.add.setToolTip(tr('继续添加文件或文件夹'))
         summary.addWidget(self.add)
         summary.addWidget(self.files)
         # Keep the summary, settings and action stationary when conflicts appear.
@@ -253,7 +257,7 @@ class BatchView(QWidget):
         description = layout(vertical=True, gap=2)
         description.addStretch()
         first.addLayout(description, 1)
-        self.levelTitle = QLabel('无损压缩')
+        self.levelTitle = QLabel(tr('无损压缩'))
         self.levelTitle.setObjectName('setting')
         description.addWidget(self.levelTitle)
         self.hint = text('helper')
@@ -261,7 +265,7 @@ class BatchView(QWidget):
         description.addStretch()
         self.segment = TabStrip(motion_enabled, preset=True)
         self.segment.setFixedHeight(40)
-        self.segment.setAccessibleName('无损压缩方式')
+        self.segment.setAccessibleName(tr('无损压缩方式'))
         levels = layout(self.segment, gap=0)
         levels.setContentsMargins(3, 3, 3, 3)
         self.presets = {}
@@ -282,7 +286,7 @@ class BatchView(QWidget):
         folder = QLabel()
         folder.setPixmap(glyph('folder', LIGHT, 20))
         to.addWidget(folder)
-        target = QLabel('保存位置')
+        target = QLabel(tr('保存位置'))
         target.setObjectName('setting')
         to.addWidget(target)
         self.folder = Destination(self.location_menu)
@@ -291,17 +295,17 @@ class BatchView(QWidget):
         to.addWidget(self.emptySpace, 1)
         actions = layout(gap=0)
         to.addLayout(actions)
-        self.picker = button('选择文件夹', owner.change_dest, 'chooseTarget')
+        self.picker = button(tr('选择文件夹'), owner.change_dest, 'chooseTarget')
         self.picker.setFixedSize(146, 40)
-        self.picker.setToolTip('选择归档或还原的保存位置，不会立即开始')
-        self.picker.setAccessibleName('选择保存位置')
+        self.picker.setToolTip(tr('选择归档或还原的保存位置，不会立即开始'))
+        self.picker.setAccessibleName(tr('选择保存位置'))
         actions.addWidget(self.picker)
         self.destMenu = button('', self.location_menu, 'whereMenu')
         self.destMenu.setIcon(icon('down', '#26180d'))
         self.destMenu.setIconSize(QSize(18, 18))
         self.destMenu.setFixedSize(44, 40)
-        self.destMenu.setAccessibleName('其他保存位置')
-        self.destMenu.setToolTip('其他保存位置，包括原文件旁')
+        self.destMenu.setAccessibleName(tr('其他保存位置'))
+        self.destMenu.setToolTip(tr('其他保存位置，包括原文件旁'))
         actions.addWidget(self.destMenu)
 
         self.outcome = QWidget()
@@ -324,7 +328,7 @@ class BatchView(QWidget):
         self.meter = QProgressBar()
         self.meter.setRange(0, 1000)
         self.meter.setFixedHeight(6)
-        self.meter.setAccessibleName('成功处理的文件占本批的比例')
+        self.meter.setAccessibleName(tr('成功处理的文件占本批的比例'))
         self.meter.setTextVisible(False)
         result.addWidget(self.meter)
         owner.progress.valueChanged.connect(self.meter.setValue)
@@ -337,10 +341,10 @@ class BatchView(QWidget):
         self.notice = text('notice')
         self.notice.setFixedHeight(32)
         self.feedback.addWidget(self.notice, 1)
-        self.retry = button('重试未完成项', owner.prepare_missing, 'retry')
+        self.retry = button(tr('重试未完成项'), owner.prepare_missing, 'retry')
         self.retry.setIcon(icon('reset', AMBER, 16))
         self.retry.setIconSize(QSize(16, 16))
-        self.retry.setToolTip('只勾选本批未完成的文件。不会自动开始，也不会覆盖已保存的文件。')
+        self.retry.setToolTip(tr('只勾选本批未完成的文件。不会自动开始，也不会覆盖已保存的文件。'))
         self.retry.setAccessibleDescription(self.retry.toolTip())
         self.feedback.addWidget(self.retry)
         bottom = layout(gap=0)
@@ -355,7 +359,7 @@ class BatchView(QWidget):
         self.assurance = text('assurance')
         self.assurance.setContentsMargins(6,0,0,0)
         bottom.addWidget(self.assurance, 1)
-        self.next = button('下一批', owner.start_over, 'secondary')
+        self.next = button(tr('下一批'), owner.start_over, 'secondary')
         bottom.addWidget(self.next)
         bottom.addSpacing(12)
         self.primary = button('', self.act, 'mainAction')
@@ -387,9 +391,9 @@ class BatchView(QWidget):
     def folder_caption(self):
         w = self.owner
         self.folder.describe(w.folder)
-        full = str(w.folder) if w.folder else '各自的原文件夹'
+        full = str(w.folder) if w.folder else tr('各自的原文件夹')
         self.folder.setToolTip(full+'\n'+w.diskLine.text())
-        self.folder.setAccessibleName('保存位置：'+full)
+        self.folder.setAccessibleName(tr('保存位置：')+full)
         self.folder.setAccessibleDescription(w.diskLine.text())
 
     def location_menu(self):
@@ -398,13 +402,13 @@ class BatchView(QWidget):
             return
         b = self.sender()
         menu = QMenu(self)
-        choose = menu.addAction(icon('folder'), '更换文件夹…' if w.destChosen else '选择文件夹…')
-        near = menu.addAction('保存在每张原文件旁')
+        choose = menu.addAction(icon('folder'), tr('更换文件夹…') if w.destChosen else tr('选择文件夹…'))
+        near = menu.addAction(tr('保存在每张原文件旁'))
         near.setCheckable(True)
         near.setChecked(w.samePlace.isChecked())
         menu.addSeparator()
-        copy = menu.addAction('复制完整路径') if w.folder and w.destChosen else None
-        clear = menu.addAction('取消保存位置')
+        copy = menu.addAction(tr('复制完整路径')) if w.folder and w.destChosen else None
+        clear = menu.addAction(tr('取消保存位置'))
         clear.setEnabled(w.destChosen)
         hint = menu.sizeHint()
         picked = menu.exec(b.mapToGlobal(QPoint(b.width()-hint.width(), -hint.height()-4)))
@@ -429,8 +433,8 @@ class BatchView(QWidget):
             return
         if not w.completedMode:
             menu = QMenu(self)
-            keep = menu.addAction('保留原片')
-            ask = menu.addAction('整批验证后再确认移至回收站')
+            keep = menu.addAction(tr('保留原片'))
+            ask = menu.addAction(tr('整批验证后再确认移至回收站'))
             for action, checked in ((keep, not w.askRecycle), (ask, w.askRecycle)):
                 action.setCheckable(True)
                 action.setChecked(checked)
@@ -453,21 +457,21 @@ class BatchView(QWidget):
             w.record_recycle(review.job)
         else:
             w.recyclePlan = ()
-            w.recycleNote = '原片已保留'
+            w.recycleNote = tr('原片已保留')
             self.render_batch()
         review.deleteLater()
 
     def add_menu(self):
         w = self.owner
         menu = QMenu(self)
-        folder = menu.addAction(icon('folder'), '添加文件夹…')
-        files = menu.addAction(icon('plus'), '添加文件…')
+        folder = menu.addAction(icon('folder'), tr('添加文件夹…'))
+        files = menu.addAction(icon('plus'), tr('添加文件…'))
         menu.addSeparator()
-        recursive = menu.addAction('包含子文件夹')
+        recursive = menu.addAction(tr('包含子文件夹'))
         recursive.setCheckable(True)
         recursive.setChecked(w.recursive)
         menu.addSeparator()
-        clear = menu.addAction('清空本批，不删除文件')
+        clear = menu.addAction(tr('清空本批，不删除文件'))
         choice = menu.exec(self.add.mapToGlobal(self.add.rect().bottomLeft()))
         if choice == folder:
             w.choose_folder()
@@ -537,9 +541,9 @@ class BatchView(QWidget):
         self.add.setEnabled(not w.scan)
         self.files.setEnabled(not w.scan)
         wide = self.width()>=610 and not w.batchSkipped
-        self.add.setText(' 添加' if wide else '')
+        self.add.setText(tr(' 添加') if wide else '')
         self.add.setFixedWidth((84 if w.reading else 78) if wide else 36)
-        self.files.setText('文件明细 ' if not finished else '查看明细 ')
+        self.files.setText(tr('文件明细 ') if not finished else tr('查看明细 '))
         self.retry.setVisible(finished and bool(w.problems))
         self.next.setVisible(finished)
         self.notice.setText('')
@@ -557,20 +561,20 @@ class BatchView(QWidget):
         self.policy.setVisible(pick or review)
         if pick or review:
             self.policy.setEnabled(not w.scan)
-            self.policy.setText('移至回收站…' if review else
-                                '验证后可移至回收站' if w.askRecycle else '归档后保留原片')
+            self.policy.setText(tr('移至回收站…') if review else
+                                tr('验证后可移至回收站') if w.askRecycle else tr('归档后保留原片'))
             self.policy.setIcon(QIcon() if review else icon('down', LIGHT, 18))
-            self.policy.setToolTip('确认哪些 RAW 移至回收站，XMP 不移动' if review else
-                                   '仅本批有效，需整批归档并验证通过后再次确认。筛选、跳过或停止时保留原片。')
+            self.policy.setToolTip(tr('确认哪些 RAW 移至回收站，XMP 不移动') if review else
+                                   tr('仅本批有效，需整批归档并验证通过后再次确认。筛选、跳过或停止时保留原片。'))
             style(self.policy,'review',review)
             self.assurance.setText('')
         elif finished and packing and w.recycleNote:
             self.assurance.setText(w.recycleNote)
             self.assurance.setToolTip(w.recycleNote)
         if review and not self.notice.original:
-            self.notice.setText('原片仍在原处，移至回收站前需要确认')
+            self.notice.setText(tr('原片仍在原处，移至回收站前需要确认'))
         if not w.omitted.isHidden():
-            self.notice.setText('   ·   '.join(filter(None, [self.notice.original, f'上一批另有 {w.missed:,} 张未归档，请保留原片'])))
+            self.notice.setText('   ·   '.join(filter(None, [self.notice.original, tr('上一批另有 {0:,} 张未归档，请保留原片').format(w.missed)])))
         if w.batchMessage and not self.notice.original:
             self.notice.setText(w.batchMessage)
         warn = (finished and bool(w.problems)) or (planning and w.batchSkipped > 0)
@@ -593,18 +597,19 @@ class BatchView(QWidget):
         scoped = w.filtered() or bool(w.unchecked)
         self.thumb.rows = w.coverRows
         self.title.setText(w.batchName)
-        noun = '张' if packing else '份归档'
         count = n + skipped
-        scope = f'{count:,} / {len(w.paths):,} {noun}' if scoped else f'共 {count:,} {noun}' if skipped else f'{count:,} {noun}'
+        quantity = len(w.paths) if scoped else count
+        noun = tr('张',quantity) if packing else tr('份归档',quantity)
+        scope = f'{count:,} / {len(w.paths):,} {noun}' if scoped else tr('共 {0:,} {1}').format(count, noun) if skipped else f'{count:,} {noun}'
         tags = [scope, w.pretty_size(size)]
         if xmp:
-            tags.append(f'{xmp:,} 份 XMP')
+            tags.append(tr('{0:,} 份 XMP').format(xmp))
         if scoped:
-            self.notice.setText('仅处理筛选范围内已勾选的文件' if w.filtered() else '仅处理已勾选的文件，可在文件明细中调整')
+            self.notice.setText(tr('仅处理筛选范围内已勾选的文件') if w.filtered() else tr('仅处理已勾选的文件，可在文件明细中调整'))
         elif packing and not skipped and (not xmp or self.width()>=608):
             tags.append(w.batchTypes)
         sep = '  ·  ' if self.width()>=610 and not xmp else ' · '
-        self.meta.setText(sep.join(filter(None, tags)) if count else '打开文件明细，调整筛选或勾选照片')
+        self.meta.setText(sep.join(filter(None, tags)) if count else tr('打开文件明细，调整筛选或勾选照片'))
         generic = packing and not w.batchHint.isHidden()
         writes = mode != 'verify'
         self.place.setVisible(writes)
@@ -619,15 +624,15 @@ class BatchView(QWidget):
         self.segment.setVisible(packing and not w.choices.isHidden())
         self.levelIcon.setPixmap(glyph('sliders' if packing else mode, LIGHT, 20))
         if packing:
-            self.levelTitle.setText('通用封装' if generic and w.choices.isHidden() else '无损压缩')
-            self.hint.setText('文件不一定变小' if generic and w.choices.isHidden()
-                              else '更省空间，耗时稍长' if mode=='pack-refine'
-                              else '处理更快，适合大批量')
+            self.levelTitle.setText(tr('通用封装') if generic and w.choices.isHidden() else tr('无损压缩'))
+            self.hint.setText(tr('文件不一定变小') if generic and w.choices.isHidden()
+                              else tr('更省空间，耗时稍长') if mode=='pack-refine'
+                              else tr('处理更快，适合大批量'))
         else:
-            self.levelTitle.setText({'verify':'只读校验', 'unpack':'还原原片', 'preview':'导出预览'}[mode])
-            self.hint.setText({'verify':'解码并核对 SHA-256，无需原片',
-                               'unpack':'恢复 RAW 和随附的 XMP 边车',
-                               'preview':'另存全尺寸机内 JPEG，不含 RAW'}[mode])
+            self.levelTitle.setText({'verify':tr('只读校验'), 'unpack':tr('还原原片'), 'preview':tr('导出预览')}[mode])
+            self.hint.setText({'verify':tr('解码并核对 SHA-256，无需原片'),
+                               'unpack':tr('恢复 RAW 和随附的 XMP 边车'),
+                               'preview':tr('另存全尺寸机内 JPEG，不含 RAW')}[mode])
         self.hint.setToolTip(w.batchHint.text() if generic else w.description.text() if packing else w.detail.text())
         for key, b in self.presets.items():
             b.setChecked(key == mode)
@@ -637,87 +642,89 @@ class BatchView(QWidget):
             self.folder_caption()
         warnings = [self.notice.original] if self.notice.original else []
         if skipped:
-            reason = w.skipLabel+'，' if w.skipLabel else ''
-            self.files.setText(f'{skipped:,} 项{reason}将跳过 ')
-            if w.skipLabel=='重名':
-                first = w.skipName+(f' 等 {skipped:,} 项' if skipped>1 else '')
-                warnings.insert(0, first+' 重名，可更换保存位置')
+            reason = tr('{0}，').format(w.skipLabel) if w.skipLabel else ''
+            self.files.setText(tr('{0:,} 项{1}将跳过 ').format(skipped, reason))
+            if w.skipLabel==tr('重名'):
+                first = w.skipName+(tr(' 等 {0:,} 项').format(skipped) if skipped>1 else '')
+                warnings.insert(0, first+tr(' 重名，可更换保存位置'))
         if generic and not w.choices.isHidden():
-            warnings.append(w.batchHint.text().split('。')[0])
+            warnings.append(w.batchHint.text().split(tr('。'))[0])
         if w.skippedInfo and packing:
-            warnings.append('已忽略：'+w.skippedInfo)
+            warnings.append(tr('已忽略：')+w.skippedInfo)
         if warnings:
             self.notice.setText('   ·   '.join(warnings))
         if w.destinationError or w.wrongType:
             self.notice.setText(w.destinationError or w.status.text())
-        self.assurance.setText('逐张验证，保留原片' if packing else '不改动归档' if mode=='verify' else '不覆盖已有文件')
+        self.assurance.setText(tr('逐张验证，保留原片') if packing else tr('不改动归档') if mode=='verify' else tr('不覆盖已有文件'))
         self.assurance.setToolTip(w.diskLine.text() if w.destChosen and mode!='verify' else w.safety.text())
         art = 'import' if packing else mode
         if w.waitingCheck:
-            self.primary_action('正在检查…', enabled=False)
+            self.primary_action(tr('正在检查…'), enabled=False)
         elif not n:
-            self.primary_action('查看原因' if skipped else '查看文件明细')
+            self.primary_action(tr('查看原因') if skipped else tr('查看文件明细'))
         elif w.destinationError:
-            self.primary_action('更换保存位置…')
+            self.primary_action(tr('更换保存位置…'))
         elif writes and not w.destChosen:
-            verb = '归档' if packing else '还原' if mode=='unpack' else '导出'
-            self.primary_action(f'{verb} {n:,} '+('张' if packing else '份'), enabled=False, art=art)
+            verb = tr('归档') if packing else tr('还原') if mode=='unpack' else tr('导出')
+            self.primary_action(tr('{0} {1:,} {2}').format(verb,n,tr('张',n) if packing else tr('份',n)), enabled=False, art=art)
         else:
-            title = w.go.text().strip() if packing else w.go.text().strip().replace(' 张',' 份')
+            title = w.go.text().strip()
+            if not packing and title.endswith(' 张'):
+                title = title[:-2]+' 份'
             if skipped and packing:
-                title = f'归档其余 {n:,} 张'
+                title = tr('归档其余 {0:,} 张').format(n)
             self.primary_action(title, enabled=w.go.isEnabled(), art=art)
 
     def result(self, mode, packing, busy):
         w = self.owner
         rows = w.jobRows or ()
         total, done = len(rows), len(w.outputs)
-        verb = '归档' if packing else {'verify':'校验', 'unpack':'还原', 'preview':'导出'}[mode]
+        verb = tr('归档') if packing else {'verify':tr('校验'), 'unpack':tr('还原'), 'preview':tr('导出')}[mode]
         self.thumb.rows = ((w.active,) if w.active>=0 else w.coverRows) if busy else tuple(islice(w.outputs,3)) or rows[:3]
         self.amount.setText(f'{done:,} / {total:,}')
         style(self.amount, 'tone', 'normal')
         self.amount.setVisible(busy or packing or done<total)
         self.meter.setVisible(busy or done<total)
         if busy:
-            self.title.setText('正在'+verb if w.go.isEnabled() else '完成当前文件后停止')
-            phase = {'encode':'压缩中', 'restore':'还原检查', 'compare':'逐字节比对', 'passed':'验证通过'}.get(w.phase)
-            name = w.paths[w.active].name if w.active>=0 else '准备中…'
+            self.title.setText(tr('正在')+verb if w.go.isEnabled() else tr('完成当前文件后停止'))
+            phase = {'encode':tr('压缩中'), 'restore':tr('还原检查'), 'compare':tr('逐字节比对'), 'passed':tr('验证通过')}.get(w.phase)
+            name = w.paths[w.active].name if w.active>=0 else tr('准备中…')
             self.meta.setText((phase+'  ·  ' if phase else '')+name)
-            self.stage.setText('已还原并验证' if packing else '已'+verb)
+            self.stage.setText(tr('已还原并验证') if packing else tr('已')+verb)
             self.amount.setText(f'{done:,} / {total:,}')
             self.location.setText(w.liveStats.text() if packing else w.counter.text())
-            self.assurance.setText('移动原片前会再次确认' if packing and w.askRecycle and w.worker.recycle else
-                                   '停止后保留已完成的文件')
-            self.primary_action('完成本张后停止' if w.go.isEnabled() else '正在收尾…', enabled=w.go.isEnabled(), stop=True)
+            self.assurance.setText(tr('移动原片前会再次确认') if packing and w.askRecycle and w.worker.recycle else
+                                   tr('停止后保留已完成的文件'))
+            self.primary_action(tr('完成本张后停止') if w.go.isEnabled() else tr('正在收尾…'), enabled=w.go.isEnabled(), stop=True)
             return
         missed = total-done
         if not done:
-            self.title.setText(verb+'未完成')
+            self.title.setText(verb+tr('未完成'))
         elif packing:
-            self.title.setText(f'已归档并验证 {done:,} 张')
+            self.title.setText(tr('已归档并验证 {0:,} 张').format(done))
         elif mode=='preview':
-            self.title.setText(f'已导出 {done:,} 张预览')
+            self.title.setText(tr('已导出 {0:,} 张预览').format(done))
         else:
-            self.title.setText(f'已{verb} {done:,} 份归档')
+            self.title.setText(tr('已{0} {1:,} 份归档').format(verb, done))
         if missed:
-            noun = '张' if packing else '份'
-            self.retry.setText(f'重试 {missed:,} {noun}')
-            self.files.setText(f'{missed:,} {noun}未{verb}  ·  查看原因 ')
-            self.assurance.setText('请保留原片' if packing else '请保留原归档')
+            noun = tr('张',missed) if packing else tr('份',missed)
+            self.retry.setText(tr('重试 {0:,} {1}').format(missed, noun))
+            self.files.setText(tr('{0:,} {1}未{2}  ·  查看原因 ').format(missed, noun, verb))
+            self.assurance.setText(tr('请保留原片') if packing else tr('请保留原归档'))
             if missed == 1:
                 missing = next(i for i in rows if i not in w.outputs)
                 detail = w.table.item(missing,2).text()
                 self.notice.setText(w.paths[missing].name+'  ·  '+detail)
             else:
-                self.notice.setText(f'{missed:,} {noun}未完成，点击上方查看原因')
+                self.notice.setText(tr('{0:,} {1}未完成，点击上方查看原因').format(missed, noun))
         if packing and done:
             before, after = w.matchedBytes, w.packedBytes
-            change = '节省 ' if before>=after else '增加 '
+            change = tr('节省 ') if before>=after else tr('增加 ')
             # Keep both sizes intact even when a failure action shares the
             # header. In this case the fraction owns the right side below.
             self.meta.setText(w.pretty_size(before)+' → '+w.pretty_size(after))
             if missed:
-                self.stage.setText('已验证 · '+change+w.savings.text())
+                self.stage.setText(tr('已验证 · ')+change+w.savings.text())
             else:
                 self.stage.setText(change+w.pretty_size(abs(before-after)))
                 self.amount.setText(w.savings.text())
@@ -726,23 +733,23 @@ class BatchView(QWidget):
             self.meta.setText(w.batchName)
             if mode=='unpack':
                 sidecars = sum(w.xmpCounts.get(i, 0) for i in w.outputs)
-                stage = f'同时还原 {sidecars:,} 份 XMP' if sidecars else '已另存 RAW，未覆盖原文件'
+                stage = tr('同时还原 {0:,} 份 XMP').format(sidecars) if sidecars else tr('已另存 RAW，未覆盖原文件')
             else:
-                stage = '归档内置的 SHA-256 一致' if mode=='verify' else '导出的 JPEG 不含 RAW 数据'
+                stage = tr('归档内置的 SHA-256 一致') if mode=='verify' else tr('导出的 JPEG 不含 RAW 数据')
             self.stage.setText(stage)
         else:
             self.meta.setText(w.batchName)
-            self.stage.setText('没有成功的文件')
+            self.stage.setText(tr('没有成功的文件'))
         if done and mode!='verify':
             path = (short_path(w.folder, self.location.fontMetrics(), self.location.width()-80)
-                    if w.folder else '各原文件旁')
-            self.location.setText('保存至  '+path)
-            self.location.setToolTip(str(w.folder or '各原文件旁'))
+                    if w.folder else tr('各原文件旁'))
+            self.location.setText(tr('保存至  ')+path)
+            self.location.setToolTip(str(w.folder or tr('各原文件旁')))
         else:
-            self.location.setText('仅校验，不写入文件' if mode=='verify' else '打开明细查看每个文件的处理结果')
+            self.location.setText(tr('仅校验，不写入文件') if mode=='verify' else tr('打开明细查看每个文件的处理结果'))
         if not missed:
-            self.assurance.setText('原片未改动' if packing else '原文件未改动')
+            self.assurance.setText(tr('原片未改动') if packing else tr('原文件未改动'))
         if not done:
-            self.files.setText('文件明细 ')
-        self.primary_action(('还原已通过的文件…' if mode=='verify' else '打开文件夹') if done else '查看问题',
+            self.files.setText(tr('文件明细 '))
+        self.primary_action((tr('还原已通过的文件…') if mode=='verify' else tr('打开文件夹')) if done else tr('查看问题'),
                             art='folder' if done and mode!='verify' else None)

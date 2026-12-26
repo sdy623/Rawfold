@@ -1,4 +1,8 @@
 """Local, native motion and bounded in-memory CR2 previews. No browser or catalog."""
+if __package__:
+    from .studio_i18n import tr
+else:
+    from studio_i18n import tr
 import os,struct,subprocess
 from functools import lru_cache
 if __package__:
@@ -125,8 +129,8 @@ def embedded(exe,path,mtime,size):
     r=subprocess.run([exe,'embedded',path],timeout=20,capture_output=True,
                      creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
     if r.returncode:
-        if b'No suitable embedded' in r.stderr:raise ValueError('没有可用的机内 JPEG')
-        raise ValueError('当前文件预览不可读')
+        if b'No suitable embedded' in r.stderr:raise ValueError(tr('没有可用的机内 JPEG'))
+        raise ValueError(tr('当前文件预览不可读'))
     offset,length,width,height=map(int,r.stdout.split())
     if not (0<offset<offset+length<=size and length<=96*1024**2 and 0<width*height<=64000000):raise ValueError()
     return offset,length
@@ -158,7 +162,7 @@ def image_data(file,box,exe=None):
         st=file.stat()
         if not exe or st.st_size>96*1024**2:raise ValueError()
         try:at,n=embedded(exe,file,st.st_mtime_ns,st.st_size)
-        except subprocess.TimeoutExpired:raise ValueError('读取预览超时')
+        except subprocess.TimeoutExpired:raise ValueError(tr('读取预览超时'))
         with file.open('rb') as f:
             f.seek(at)
             buffer=QBuffer();buffer.setData(f.read(n));buffer.open(QIODevice.ReadOnly)
