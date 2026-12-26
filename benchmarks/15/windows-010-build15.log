@@ -1,0 +1,39 @@
+Rawfold 0.1.0 | Build 15 | GPL-3.0-only | Windows x64 | unsigned local packages
+WiX 3.14.1 ICE validation: no errors. ICE91 (current user) and LGHT1101 (private fonts, neutral language) warnings retained in local build logs.
+No live installation, upgrade, repair, removal, upload or photo recycling in this packaging check.
+PASS Rawfold 0.1.0 · Build 15: x64 GUI metadata and 311 matching resources (base_library.zip compared by member).
+PASS MSI /a administrative extraction; not a live install.
+PASS SHA-256 86576371 1588d120ce59a82a4df4c800d3331cc44a71f90eb0630562906f4045c4c4d5eb Rawfold-0.1.0-build15-Windows-x64-Standalone.exe
+PASS SHA-256 73911564 8a5f73afe5426adebcc52af3e4f3ecd2ab19cda03a9e7a688db47217e21c6c19 Rawfold-0.1.0-build15-Windows-x64-Setup.msi
+PASS SHA-256 82318327 efcb7f162a248469144a2e660c9a5825c00fa9995561ec105be0e7d91db9690c Rawfold-0.1.0-build15-Windows-x64-Portable.zip
+PASS MSI product 0.1.0 / build 15, PE product 0.1.0 / file 0.1.0.15, offline GPLv3 and skill payloads.
+PASS MSI tables (not a live install): per-user HKCU, LocalAppData/Rawfold, Start menu, install navigation, upgrade and uninstall actions; 312 files.
+PASS 3 codec executables + 11 DLLs byte-identical to Rawfold15 (previous desktop validation).
+PASS MSI /a : 312 files byte-identical to staged distribution; no extras in Rawfold/.
+PASS ZIP : 312 files byte-identical to staged distribution; no extras in Rawfold/.
+Self-test: native Windows Qt, bundled RPU771, SHA-256, preview, archive, verify, independent restore, byte comparison, Windows file metadata.
+PASS Standalone: Rawfold-0.1.0-build15-Windows-x64-Standalone.exe --self-test exit 0; temporary directory empty (11.0 s, wall time incl. startup).
+PASS MSI administrative image: Rawfold.exe --self-test exit 0; temporary directory empty (9.4 s, wall time incl. startup).
+PASS Portable ZIP: Rawfold.exe --self-test exit 0; temporary directory empty (9.1 s, wall time incl. startup).
+PASS Launcher: Rawfold.cmd --self-test exit 0; temporary directory empty (8.3 s, wall time incl. startup).
+PASS Legacy launcher: CR2C-Studio.cmd --self-test exit 0; temporary directory empty (8.6 s, wall time incl. startup).
+PASS packaged feedback helper: old receipt, 10/10, 21.10%, no version inferred.
+PASS offline evidence audit: audit_studio08.py
+PASS offline evidence audit: canon10.py audit --out benchmarks/10
+PASS offline evidence audit: release_benchmark.py --step audit --out benchmarks/10/regression
+PASS offline evidence audit: benchmark_figures.py
+PASS extracted copies unchanged after validation.
+
+Windows Qt dialog test (hidden, menu and save target supplied):
+PASS windows About, offline license, feedback disabled/enabled, cancel, export and no overwrite. Replayed Fixed15 receipts; injected version for display only.
+Offscreen Qt: menu navigation, disabled feedback before batch, GPL text, cancel/export, duplicate filename guard passed.
+Codex skill: quick_validate passed, installed helper and portable helper matched local output on an unmodified older v3 receipt. No new benchmark.
+test_cli_does_not_replace (__main__.Feedback.test_cli_does_not_replace) ... ok
+test_fail_closed (__main__.Feedback.test_fail_closed) ... ok
+test_no_free_text (__main__.Feedback.test_no_free_text) ... ok
+test_weighted_xmp_and_threshold (__main__.Feedback.test_weighted_xmp_and_threshold) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.348s
+
+OK

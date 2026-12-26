@@ -1,0 +1,8 @@
+{
+  "host": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.10",
+  "threads": "24",
+  "logical": 32,
+  "exe": "850fce8bb9ff1ae49cb2703d89fc1be048eabc30ae2c8011f0b8a14e5cfc21bb",
+  "base": "850fce8bb9ff1ae49cb2703d89fc1be048eabc30ae2c8011f0b8a14e5cfc21bb"
+}

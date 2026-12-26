@@ -1,0 +1,8 @@
+changed_input PASS 1 Error: Original changed during verification
+changed_time PASS 1 Error: Original changed during verification
+changed_archive PASS 1 Error: Independent restore failed; check space or archive integrity
+collision PASS 1 Error: Cannot publish verified file; destination exists or is not writable
+killed_decoder_input PASS 1 Error: Independent restore failed; check space or archive integrity
+normal PASS 0 OK archive input=25965009 output=19961103 seconds=5.9051 mode=30 codec=FLZ-NN+rANS saved=23.12% byte-verified
+Legacy independent proof PASS
+PASS

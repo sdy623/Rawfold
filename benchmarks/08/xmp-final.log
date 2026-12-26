@@ -1,0 +1,8 @@
+RPU2414.ARW 2 XMP + RAW isolated bytes, SHA, flags, times, old refusal, collision, corruption PASS
+RPU898.NEF 2 XMP + RAW isolated bytes, SHA, flags, times, old refusal, collision, corruption PASS
+RPU2783.RAF 2 XMP + RAW isolated bytes, SHA, flags, times, old refusal, collision, corruption PASS
+RPU771.CR2 2 XMP + RAW isolated bytes, SHA, flags, times, old refusal, collision, corruption PASS
+XMP mutate during independent check blocks publication PASS
+XMP remove during independent check blocks publication PASS
+XMP add during independent check blocks publication PASS
+PASS

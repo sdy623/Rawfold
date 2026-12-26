@@ -1,0 +1,5 @@
+# Tested Windows x64 build environment (CPython 3.12).
+# The CLI alone needs only Zig and the pinned native dependencies.
+ziglang==0.13.0
+PySide6-Essentials==6.12.1
+PyInstaller==6.22.3

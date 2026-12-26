@@ -1,0 +1,17 @@
+* -text
+*.md text eol=lf
+*.py text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.csv text eol=lf
+*.svg text eol=lf
+*.ttf binary
+*.sh text eol=lf
+*.cmd text eol=crlf
+*.cpp text eol=lf
+*.hpp text eol=lf
+*.JPG binary
+*.png binary
+*.a binary
+*.bin binary
+*.flz binary

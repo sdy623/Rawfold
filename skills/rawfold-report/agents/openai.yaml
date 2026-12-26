@@ -1,0 +1,4 @@
+interface:
+  display_name: "Rawfold 压缩反馈"
+  short_description: "Diagnose low RAW savings from local, redacted batch reports"
+  default_prompt: "请用 $rawfold-report 检查这批 RAW 为什么压缩效果不好，整理一份不含照片和文件名的反馈草稿。"

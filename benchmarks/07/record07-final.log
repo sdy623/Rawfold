@@ -1,0 +1,7 @@
+100 ns creation/modification + flags 0 renamed isolated decode, byte compare, SHA-256, overwrite guard, tamper refusal PASS
+100 ns creation/modification + flags 1 renamed isolated decode, byte compare, SHA-256, overwrite guard, tamper refusal PASS
+100 ns creation/modification + flags 32 renamed isolated decode, byte compare, SHA-256, overwrite guard, tamper refusal PASS
+100 ns creation/modification + flags 33 renamed isolated decode, byte compare, SHA-256, overwrite guard, tamper refusal PASS
+legacy restored; no fabricated time claims RPU771.CR2C.JPG
+legacy restored; no fabricated time claims PB05.CR2C.JPG
+PASS

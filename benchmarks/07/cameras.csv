@@ -1,0 +1,9 @@
+id,camera,name,url,bytes,sha256,status,expected
+898,Nikon D750,RPU898.NEF,https://raw.pixls.us/getfile.php/898/nice/Nikon%20-%20D750%20-%2014bit%2014bit%20compressed%20(Lossless)%20(3:2).NEF,26336302,f90deb2819863f5a6ca9913c255fdd83a94963f4284eb88df9d389da7a6c7665,PASS,archive
+2414,Sony ILCE-7M3,RPU2414.ARW,https://raw.pixls.us/getfile.php/2414/nice/Sony%20-%20ILCE-7M3%20-%2014bit%2014bit%20compressed%20(3:2).ARW,25639680,250784580ea527442c09004417bb0eead484f2bf3ee8f9121a776ac65bb50d0f,PASS,archive
+2783,Fujifilm X-T3,RPU2783.RAF,https://raw.pixls.us/getfile.php/2783/nice/Fujifilm%20-%20X-T3%20-%2014bit%2014bit%20compressed%20(3:2).RAF,27313968,95b33021160b239ceb1a09d46a1b29cb60cb7dd47581feb126b337c219091754,PASS,archive
+2348,Panasonic DC-G9,RPU2348.RW2,https://raw.pixls.us/getfile.php/2348/nice/Panasonic%20-%20DC-G9%20-%204:3.RW2,24256000,16282357ce0143ff7d36737f82074662db7aa0790ecd309196f406baf0f586a7,PASS,archive
+4660,Canon EOS R6,RPU4660.CR3,https://raw.pixls.us/getfile.php/4660/nice/Canon%20-%20EOS%20R6%20-%203:2.CR3,11205206,4775df76433b1e5844bc7a42b95d93efc8438c0a4cd9681e120e23fe3e3007e8,PASS,archive
+1051,Olympus E-M1,RPU1051.ORF,https://raw.pixls.us/getfile.php/1051/nice/Olympus%20-%20E-M1%20-%2016bit%20(4:3).orf,15410600,19ba17e778ae802d4039f0e88bb1cd68825780788b8058c479067e32b9a63eda,PASS,archive
+752,Leica M9 Digital Camera,RPU752.DNG,https://raw.pixls.us/getfile.php/752/nice/Leica%20-%20M9%20Digital%20Camera%20-%2016bit.DNG,36433920,914f27df1ab095446c5db058703719f4a3749adedbfb9f353a3e85fa4f8f9b58,PASS,reject-no-jpeg
+1074,Pentax K-3,RPU1074.DNG,https://raw.pixls.us/getfile.php/1074/nice/Pentax%20-%20K-3%20-%2014bit%20(3:2).DNG,31633373,23adc89df282c3b09d6721cb4a6330b0c6ac8b2cb93e66526be2b2f86e01039d,PASS,archive

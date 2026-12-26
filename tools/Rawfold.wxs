@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="$(var.ProductCode)" Name="Rawfold" Version="$(var.Version)"
+           Language="1033" Manufacturer="Rawfold" UpgradeCode="$(var.UpgradeCode)">
+    <Package InstallerVersion="500" InstallScope="perUser" InstallPrivileges="limited"
+             Compressed="yes" Description="Rawfold - Lossless camera RAW archive" />
+    <MajorUpgrade Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="A newer Rawfold is installed. If it is the old local build marked 15.0.0, uninstall that app first." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Icon Id="Rawfold.ico" SourceFile="$(var.Icon)" />
+    <Property Id="RAWFOLD_BUILD" Value="$(var.Build)" />
+    <Property Id="ARPCOMMENTS" Value="Rawfold $(var.Version) (Build $(var.Build)) - GPL-3.0-only" />
+    <Property Id="ARPPRODUCTICON" Value="Rawfold.ico" />
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="APPDIR" Name="Rawfold" />
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+    </Directory>
+    <Feature Id="Rawfold" Title="Rawfold" Level="1" AllowAdvertise="no">
+      <ComponentGroupRef Id="Payload" />
+    </Feature>
+
+    <!-- Fixed per-user path, maintenance/uninstall via Windows Installer.
+         Do not present the toolset's placeholder license as an application EULA. -->
+    <Property Id="WIXUI_INSTALLDIR" Value="APPDIR" />
+    <UI>
+      <UIRef Id="WixUI_InstallDir" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog"
+               Value="VerifyReadyDlg" Order="10">NOT Installed</Publish>
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog"
+               Value="WelcomeDlg" Order="10">NOT Installed</Publish>
+    </UI>
+    <WixVariable Id="WixUIBannerBmp" Value="banner.bmp" />
+    <WixVariable Id="WixUIDialogBmp" Value="welcome.bmp" />
+  </Product>
+</Wix>

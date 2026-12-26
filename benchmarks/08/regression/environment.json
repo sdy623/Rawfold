@@ -1,0 +1,8 @@
+{
+  "host": "Windows-11-10.0.26300-SP0",
+  "cpu": "AMD64 Family 26 Model 68 Stepping 0, AuthenticAMD",
+  "logical": 32,
+  "threads": "24",
+  "python": "3.12.10",
+  "exe_sha256": "850fce8bb9ff1ae49cb2703d89fc1be048eabc30ae2c8011f0b8a14e5cfc21bb"
+}

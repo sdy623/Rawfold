@@ -1,0 +1,6 @@
+raw10/windows PASS 6D II single slice / 5D IV / R6 III bytes, hashes and times
+raw10/windows-avx2 PASS 6D II single slice / 5D IV / R6 III bytes, hashes and times
+raw10/windows-vnni PASS 6D II single slice / 5D IV / R6 III bytes, hashes and times
+Legacy cal08 refuses new zero-preceding-slice case without publishing
+Read old example RPU771.CR2C.JPG PASS
+Read old example RPU898.NEF.RAWARC.JPG PASS
