@@ -1,8 +1,8 @@
 <p align="center"><img src="docs/mark.svg" width="50" alt=""></p>
 <h1 align="center">Rawfold</h1>
 <p align="center"><strong>无损压缩相机 RAW，直接浏览预览，随时还原原片。</strong></p>
-<p align="center"><strong><a href="https://github.com/sdy623/Rawfold/releases/tag/v0.1.0">下载 v0.1.0</a></strong> · Build 15 &nbsp; / &nbsp; Windows x64 &nbsp; / &nbsp; <a href="LICENSE">GPL v3</a></p>
-<p align="center"><a href="README.md">English</a> &nbsp; · &nbsp; <a href="#快速开始">快速开始</a> &nbsp; · &nbsp; <a href="#实测结果">实测结果</a> &nbsp; · &nbsp; <a href="docs/BUILD.md#中文">从源码构建</a> &nbsp; · &nbsp; <a href="FORMAT-LAB.md">归档格式</a></p>
+<p align="center"><strong><a href="https://github.com/sdy623/Rawfold/releases/tag/v0.1.0">下载 v0.1.0</a></strong> · Build 16 &nbsp; / &nbsp; Windows x64 &nbsp; / &nbsp; <a href="LICENSE">GPL v3</a></p>
+<p align="center"><a href="README.md">English</a> &nbsp; · &nbsp; <a href="#快速开始">快速开始</a> &nbsp; · &nbsp; <a href="#exif-预览">EXIF 预览</a> &nbsp; · &nbsp; <a href="#实测结果">实测结果</a> &nbsp; · &nbsp; <a href="docs/BUILD.md#中文">从源码构建</a> &nbsp; · &nbsp; <a href="FORMAT-LAB.md">归档格式</a></p>
 
 <p align="center"><img src="docs/rawfold-start-15.png" width="49%" alt="拖入原片或文件夹"> <img src="docs/receipt.png" width="49%" alt="三张 NEF 归档并验证完成，原片未改动"></p>
 
@@ -18,9 +18,9 @@ Rawfold 把每张 RAW 与配套的 XMP 边车压成**一个独立文件**。在 
 
 | 下载 | 大小 | 使用方法 |
 |---|---:|---|
-| [单文件版 EXE](https://github.com/sdy623/Rawfold/releases/download/v0.1.0/Rawfold-0.1.0-build15-Windows-x64-Standalone.exe) | 82.6 MiB | 无需安装，双击运行。启动时在临时目录展开运行环境。 |
-| [安装版 MSI](https://github.com/sdy623/Rawfold/releases/download/v0.1.0/Rawfold-0.1.0-build15-Windows-x64-Setup.msi) | 70.5 MiB | 安装到当前账户，从开始菜单打开 **Rawfold**。 |
-| [便携版 ZIP](https://github.com/sdy623/Rawfold/releases/download/v0.1.0/Rawfold-0.1.0-build15-Windows-x64-Portable.zip) | 78.5 MiB | 完整解压后打开 **Rawfold.exe**，含命令行工具和离线评测。 |
+| [单文件版 EXE](https://github.com/sdy623/Rawfold/releases/download/v0.1.0/Rawfold-0.1.0-build16-Windows-x64-Standalone.exe) | 82.6 MiB | 无需安装，双击运行。启动时在临时目录展开运行环境。 |
+| [安装版 MSI](https://github.com/sdy623/Rawfold/releases/download/v0.1.0/Rawfold-0.1.0-build16-Windows-x64-Setup.msi) | 70.5 MiB | 安装到当前账户，从开始菜单打开 **Rawfold**。 |
+| [便携版 ZIP](https://github.com/sdy623/Rawfold/releases/download/v0.1.0/Rawfold-0.1.0-build16-Windows-x64-Portable.zip) | 78.5 MiB | 完整解压后打开 **Rawfold.exe**，含命令行工具和离线评测。 |
 
 当前为实验版本，尚未签名。[SHA-256 校验清单](https://github.com/sdy623/Rawfold/releases/download/v0.1.0/SHA256SUMS.txt) · [发行说明](https://github.com/sdy623/Rawfold/releases/tag/v0.1.0) · [从源码构建](docs/BUILD.md#中文)
 
@@ -28,7 +28,15 @@ Rawfold 把每张 RAW 与配套的 XMP 边车压成**一个独立文件**。在 
 2. 在「保存位置」选择单独的目标目录。省空间选「高压缩」，重速度选「标准压缩」，两档均无损。
 3. 点击「归档 N 张」。结束后检查未归档的项目。「校验」无需原片；「还原」建议另存到空目录。
 
-默认保留原片。可选的回收站整理模式只在本批全部核验通过后提供，还需要再次确认。只移动 RAW，XMP 不动。[桌面使用指南](lab/STUDIO.md) · [关于 Rawfold](docs/about-010-b15.png)
+默认保留原片。可选的回收站整理模式只在本批全部核验通过后提供，还需要再次确认。只移动 RAW，XMP 不动。[桌面使用指南](lab/STUDIO.md) · [关于 Rawfold](docs/rawfold-about-16.png)
+
+### EXIF 预览
+
+打开「文件明细」，双击照片。直方图下方显示相机、镜头、焦距、光圈、快门和 ISO。照片下方显示的是相机记录的拍摄时间，不是文件创建时间。
+
+![Build 16 直接读取尼康 D750 归档的拍摄信息：35 mm、f/1.8、1/30 秒、ISO 100](docs/rawfold-exif-16.png)
+
+图中的[尼康 D750 样片](benchmarks/08/inputs.csv)仅从归档读取，无需原片，也不用重新压缩。有些相机只记录镜头规格，不提供完整型号。缺失的参数显示为「—」。[查看 EXIF 核对记录](benchmarks/16/preview-exif.md)。
 
 ### 命令行
 

@@ -4,8 +4,22 @@
            Language="1033" Manufacturer="Rawfold" UpgradeCode="$(var.UpgradeCode)">
     <Package InstallerVersion="500" InstallScope="perUser" InstallPrivileges="limited"
              Compressed="yes" Description="Rawfold - Lossless camera RAW archive" />
-    <MajorUpgrade Schedule="afterInstallInitialize"
+    <MajorUpgrade Schedule="afterInstallInitialize" AllowSameVersionUpgrades="yes"
                   DowngradeErrorMessage="A newer Rawfold is installed. If it is the old local build marked 15.0.0, uninstall that app first." />
+    <!-- MSI compares only three version fields. Guard against replacing a
+         later build of the same version; the original Build 15 has no keys. -->
+    <Property Id="RAWFOLD_INSTALLED_VERSION" Secure="yes">
+      <RegistrySearch Id="InstalledRelease" Root="HKCU" Key="Software\Rawfold"
+                      Name="Version" Type="raw" Win64="yes" />
+    </Property>
+    <Property Id="RAWFOLD_INSTALLED_BUILD" Secure="yes">
+      <RegistrySearch Id="InstalledBuild" Root="HKCU" Key="Software\Rawfold"
+                      Name="Build" Type="raw" Win64="yes" />
+    </Property>
+    <Condition Message="A later build of this version of Rawfold is installed.">
+      Installed OR RAWFOLD_INSTALLED_VERSION &lt;&gt; "$(var.Version)"
+      OR NOT RAWFOLD_INSTALLED_BUILD OR RAWFOLD_INSTALLED_BUILD &lt;= $(var.Build)
+    </Condition>
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
     <Icon Id="Rawfold.ico" SourceFile="$(var.Icon)" />
     <Property Id="RAWFOLD_BUILD" Value="$(var.Build)" />

@@ -103,6 +103,10 @@ def payload_xml(source, directory):
         ET.SubElement(group,'ComponentRef',Id=key)
         ET.SubElement(comp,'RegistryValue',Root='HKCU',Key=r'Software\Rawfold\Components',
                       Name=key,Type='string',Value=FILE_VERSION,KeyPath='yes')
+        if folder == source:
+            for field, value in (('Version', VERSION), ('Build', str(BUILD))):
+                ET.SubElement(comp, 'RegistryValue', Root='HKCU', Key=r'Software\Rawfold',
+                              Name=field, Type='string', Value=value)
         ET.SubElement(comp,'RemoveFolder',Id='Remove'+key,On='uninstall')
         for path in sorted(folder.iterdir()):
             if (path.is_symlink() or path.is_junction() or path.resolve()!=path or
@@ -130,7 +134,9 @@ def payload_xml(source, directory):
 def installer(build, wix, work, target):
     installer_art(work)
     payload_xml(build/'dist/Rawfold',work)
-    product = uuid.uuid5(UPGRADE, VERSION)
+    # Rebuilds of a release share a three-field MSI version but are separate
+    # products. Keep the UpgradeCode (including for the original Build 15).
+    product = uuid.uuid5(UPGRADE, FILE_VERSION)
     subprocess.run([wix/'candle.exe','-nologo','-arch','x64',f'-dVersion={VERSION}',f'-dBuild={BUILD}',
                     f'-dProductCode={product}',f'-dUpgradeCode={UPGRADE}',f'-dIcon={build/"studio.ico"}',
                     ROOT/'tools/Rawfold.wxs','files.wxs'],cwd=work,check=True)

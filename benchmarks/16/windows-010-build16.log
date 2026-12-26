@@ -1,0 +1,25 @@
+Rawfold 0.1.0 | Build 16 | GPL-3.0-only | Windows x64 | unsigned
+WiX 3.14.1 validation: no errors. ICE91 per-user paths and LGHT1101 private font language warnings retained in local logs.
+No live installation, upgrade or uninstall. Packaged self-tests include EXIF comparisons for the legacy CR2C, original and freshly archived file.
+PASS MSI /a administrative extraction; not a live install.
+PASS SHA-256 86587723 3158842623caf1782b246006b2b81f667b04f14650fd990fc8c0a4fbe65bd6d7 Rawfold-0.1.0-build16-Windows-x64-Standalone.exe
+PASS SHA-256 73921196 3f8bb6d7a7b747b1d8469c497b862be3931e9677aedcbf271273ae3aef69bb17 Rawfold-0.1.0-build16-Windows-x64-Setup.msi
+PASS SHA-256 82328760 d5df422921e94651bb8c92cc90226d48c84b321226c7b126b8978d7fb403dad3 Rawfold-0.1.0-build16-Windows-x64-Portable.zip
+PASS MSI product 0.1.0 / build 16, PE product 0.1.0 / file 0.1.0.16, offline GPLv3 and skill payloads.
+PASS Build 16 EXIF module; MSI distinct ProductCode, stable UpgradeCode, same-version detection, build guard.
+PASS MSI tables (not a live install): per-user HKCU, LocalAppData/Rawfold, Start menu, install navigation, upgrade and uninstall actions; 312 files.
+PASS 3 codec executables + 11 DLLs byte-identical to Build 15.
+PASS MSI /a : 312 files byte-identical to staged distribution; no extras in Rawfold/.
+PASS ZIP : 312 files byte-identical to staged distribution; no extras in Rawfold/.
+Self-test: native Windows Qt, bundled RPU771, SHA-256, preview, archive, verify, independent restore, byte comparison, Windows file metadata.
+PASS Standalone: Rawfold-0.1.0-build16-Windows-x64-Standalone.exe --self-test exit 0; temporary directory empty (10.3 s, wall time incl. startup).
+PASS MSI administrative image: Rawfold.exe --self-test exit 0; temporary directory empty (8.5 s, wall time incl. startup).
+PASS Portable ZIP: Rawfold.exe --self-test exit 0; temporary directory empty (8.6 s, wall time incl. startup).
+PASS Launcher: Rawfold.cmd --self-test exit 0; temporary directory empty (8.2 s, wall time incl. startup).
+PASS Legacy launcher: CR2C-Studio.cmd --self-test exit 0; temporary directory empty (7.2 s, wall time incl. startup).
+PASS packaged feedback helper: old receipt, 10/10, 21.10%, no version inferred.
+PASS offline evidence audit: audit_studio08.py
+PASS offline evidence audit: canon10.py audit --out benchmarks/10
+PASS offline evidence audit: release_benchmark.py --step audit --out benchmarks/10/regression
+PASS offline evidence audit: benchmark_figures.py
+PASS extracted copies unchanged after validation.
