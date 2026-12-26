@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/mark.svg" width="50" alt=""></p>
 <h1 align="center">Rawfold</h1>
 <p align="center"><strong>Lossless camera RAW archives you can browse like JPEGs.</strong></p>
-<p align="center">0.1.0 · Build 15 &nbsp; / &nbsp; Windows x64 &nbsp; / &nbsp; <a href="LICENSE">GPL v3</a></p>
+<p align="center"><strong><a href="https://github.com/sdy623/Rawfold/releases/tag/v0.1.0">Download v0.1.0</a></strong> · Build 15 &nbsp; / &nbsp; Windows x64 &nbsp; / &nbsp; <a href="LICENSE">GPL v3</a></p>
 <p align="center"><a href="README.zh-CN.md">简体中文</a> &nbsp; · &nbsp; <a href="#quick-start">Quick start</a> &nbsp; · &nbsp; <a href="#benchmarks">Benchmarks</a> &nbsp; · &nbsp; <a href="docs/BUILD.md">Build</a> &nbsp; · &nbsp; <a href="FORMAT-LAB.md">Format</a></p>
 
 <p align="center"><img src="docs/rawfold-start-15.png" width="49%" alt="Add a folder or drop a memory card into Rawfold"> <img src="docs/receipt.png" width="49%" alt="Three NEFs archived and verified; originals kept"></p>
@@ -14,13 +14,15 @@ Before saving an archive, Rawfold restores it in a separate process, compares th
 
 ## Quick start
 
-The desktop UI is in Simplified Chinese. The CLI uses English commands. This is an experimental, unsigned Windows build. [Build from source](docs/BUILD.md) or use **one** of the following package layouts:
+Choose one **Windows x64** download. The desktop UI is in Simplified Chinese. The CLI uses English commands.
 
-| Package | How to run |
-|---|---|
-| Standalone EXE | Open the single file. It expands its runtime into temporary storage. |
-| Setup MSI | Install for the current user. Open **Rawfold** from Start. |
-| Portable ZIP | Extract the entire folder and run **Rawfold.exe**. Includes the CLI and offline benchmark reports. |
+| Download | Size | How to run |
+|---|---:|---|
+| [Standalone EXE](https://github.com/sdy623/Rawfold/releases/download/v0.1.0/Rawfold-0.1.0-build15-Windows-x64-Standalone.exe) | 82.6 MiB | Run without installing. The app unpacks to a temporary folder at startup. |
+| [Setup MSI](https://github.com/sdy623/Rawfold/releases/download/v0.1.0/Rawfold-0.1.0-build15-Windows-x64-Setup.msi) | 70.5 MiB | Install for the current user, then open **Rawfold** from Start. |
+| [Portable ZIP](https://github.com/sdy623/Rawfold/releases/download/v0.1.0/Rawfold-0.1.0-build15-Windows-x64-Portable.zip) | 78.5 MiB | Extract the entire folder and run **Rawfold.exe**. Includes the CLI and offline benchmarks. |
+
+This experimental build is unsigned. [SHA-256 checksums](https://github.com/sdy623/Rawfold/releases/download/v0.1.0/SHA256SUMS.txt) · [Release notes](https://github.com/sdy623/Rawfold/releases/tag/v0.1.0) · [Build from source](docs/BUILD.md)
 
 1. Select **归档** (Archive). Drop a folder or click **添加文件夹**. Check the RAW and XMP counts.
 2. Pick a separate destination under **保存位置**. Choose **高压缩** (High) for size or **标准压缩** (Standard) for speed. Both are lossless.

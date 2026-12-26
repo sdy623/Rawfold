@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/mark.svg" width="50" alt=""></p>
 <h1 align="center">Rawfold</h1>
 <p align="center"><strong>无损压缩相机 RAW，直接浏览预览，随时还原原片。</strong></p>
-<p align="center">0.1.0 · Build 15 &nbsp; / &nbsp; Windows x64 &nbsp; / &nbsp; <a href="LICENSE">GPL v3</a></p>
+<p align="center"><strong><a href="https://github.com/sdy623/Rawfold/releases/tag/v0.1.0">下载 v0.1.0</a></strong> · Build 15 &nbsp; / &nbsp; Windows x64 &nbsp; / &nbsp; <a href="LICENSE">GPL v3</a></p>
 <p align="center"><a href="README.md">English</a> &nbsp; · &nbsp; <a href="#快速开始">快速开始</a> &nbsp; · &nbsp; <a href="#实测结果">实测结果</a> &nbsp; · &nbsp; <a href="docs/BUILD.md#中文">从源码构建</a> &nbsp; · &nbsp; <a href="FORMAT-LAB.md">归档格式</a></p>
 
 <p align="center"><img src="docs/rawfold-start-15.png" width="49%" alt="拖入原片或文件夹"> <img src="docs/receipt.png" width="49%" alt="三张 NEF 归档并验证完成，原片未改动"></p>
@@ -14,13 +14,15 @@ Rawfold 把每张 RAW 与配套的 XMP 边车压成**一个独立文件**。在 
 
 ## 快速开始
 
-当前为 Windows x64 实验版本，未签名。可以[从源码构建](docs/BUILD.md#中文)，或按需要选择一种发行包。
+以下 **Windows x64** 发行包任选其一。桌面界面为简体中文，命令行使用英文指令。
 
-| 版本 | 使用方法 |
-|---|---|
-| 单文件 EXE | 双击运行，启动时在临时目录展开运行环境。 |
-| 安装版 MSI | 安装到当前账户，从开始菜单打开 Rawfold。 |
-| 便携 ZIP | 完整解压后打开 **Rawfold.exe**，含命令行工具和离线评测。 |
+| 下载 | 大小 | 使用方法 |
+|---|---:|---|
+| [单文件版 EXE](https://github.com/sdy623/Rawfold/releases/download/v0.1.0/Rawfold-0.1.0-build15-Windows-x64-Standalone.exe) | 82.6 MiB | 无需安装，双击运行。启动时在临时目录展开运行环境。 |
+| [安装版 MSI](https://github.com/sdy623/Rawfold/releases/download/v0.1.0/Rawfold-0.1.0-build15-Windows-x64-Setup.msi) | 70.5 MiB | 安装到当前账户，从开始菜单打开 **Rawfold**。 |
+| [便携版 ZIP](https://github.com/sdy623/Rawfold/releases/download/v0.1.0/Rawfold-0.1.0-build15-Windows-x64-Portable.zip) | 78.5 MiB | 完整解压后打开 **Rawfold.exe**，含命令行工具和离线评测。 |
+
+当前为实验版本，尚未签名。[SHA-256 校验清单](https://github.com/sdy623/Rawfold/releases/download/v0.1.0/SHA256SUMS.txt) · [发行说明](https://github.com/sdy623/Rawfold/releases/tag/v0.1.0) · [从源码构建](docs/BUILD.md#中文)
 
 1. 选择「归档」，拖入文件夹或点击「添加文件夹」，核对原片和边车数量。
 2. 在「保存位置」选择单独的目标目录。省空间选「高压缩」，重速度选「标准压缩」，两档均无损。
