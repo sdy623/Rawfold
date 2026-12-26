@@ -6,10 +6,11 @@ Target: **Windows x64**, CPython 3.12, Zig 0.13.0, PySide6 Essentials 6.12.1. Ru
 
 ## Offline checks
 
-These commands need only Python 3.12. They read the checked-in measurements and test the report converter. They do **not** download photos or run a new benchmark.
+These commands need only Python 3.12. They read the checked-in measurements and test the report converter and [preview metadata reader](../benchmarks/16/preview-exif.md). They do **not** download photos or run a new benchmark.
 
 ```powershell
 python -B tools/feedback_test.py
+python -B tools/photo_exif_test.py
 python -B tools/audit_studio08.py
 python -B tools/canon10.py audit --out benchmarks/10
 python -B tools/release_benchmark.py --step audit --out benchmarks/10/regression
@@ -55,7 +56,7 @@ if ($LASTEXITCODE) { throw 'Round trip failed' }
 if ($LASTEXITCODE) { throw 'Desktop self-test failed' }
 ```
 
-The first test exercises the historical CR2 mode 7 decoder and a fresh compression round trip. The second restores the known sample, exercises the current archive workflow, verifies output bytes, checks Windows file information and validates the local feedback projection.
+The first test exercises the historical CR2 mode 7 decoder and a fresh compression round trip. The second compares the preview EXIF of the legacy archive, original and newly generated archive, exercises the current archive workflow, verifies output bytes, checks Windows file information and validates the local feedback projection.
 
 ## Windows packages
 
@@ -66,18 +67,18 @@ foreach ($cpu in 'avx2','vnni') {
     & $py tools/build.py --stage raw10 --simd $cpu
     if ($LASTEXITCODE) { throw "Compilation failed: $cpu" }
 }
-& $py tools/package.py Rawfold010b15 --stage raw10 --onefile
+& $py tools/package.py Rawfold010b16 --stage raw10 --onefile
 if ($LASTEXITCODE) { throw 'Freezing failed' }
 ```
 
-The app folder is `build/Rawfold010b15/dist/Rawfold`. Keep it intact. To generate the MSI, ZIP, standalone EXE and SHA-256 list, extract [WiX 3.14.1](https://github.com/wixtoolset/wix3/releases/tag/wix3141rtm) `wix314-binaries.zip` into `build/wix314`. The tested toolset ZIP had SHA-256 `6ac824e1642d6f7277d0ed7ea09411a508f6116ba6fae0aa5f2c7daa2ff43d31`. Windows Installer must be available for ICE validation.
+The app folder is `build/Rawfold010b16/dist/Rawfold`. Keep it intact. To generate the MSI, ZIP, standalone EXE and SHA-256 list, extract [WiX 3.14.1](https://github.com/wixtoolset/wix3/releases/tag/wix3141rtm) `wix314-binaries.zip` into `build/wix314`. The tested toolset ZIP had SHA-256 `6ac824e1642d6f7277d0ed7ea09411a508f6116ba6fae0aa5f2c7daa2ff43d31`. Windows Installer must be available for ICE validation.
 
 ```powershell
-& $py tools/windows_release.py build/Rawfold010b15 --wix build/wix314
+& $py tools/windows_release.py build/Rawfold010b16 --wix build/wix314
 if ($LASTEXITCODE) { throw 'Packaging failed' }
 ```
 
-Output: `build/Rawfold-0.1.0-build15-Windows-x64/`. Use a new stage and `--out build/<new-name>` for a repeat. [Release identity](../lab/app_version.py): product 0.1.0, file version 0.1.0.15, build 15. The local validation used administrative extraction, **not** a live MSI installation or uninstall. The pre-import build included an optional verified Nikon demo. A fresh build can have different digests.
+Output: `build/Rawfold-0.1.0-build16-Windows-x64/`. Use a new stage and `--out build/<new-name>` for a repeat. [Release identity](../lab/app_version.py): product 0.1.0, file version 0.1.0.16, build 16. For the published Build 15, check out the [v0.1.0 tag](https://github.com/sdy623/Rawfold/tree/v0.1.0). Its MSI validation used administrative extraction, **not** a live MSI installation or uninstall. The pre-import build included an optional verified Nikon demo. A fresh build can have different digests.
 
 ## 中文
 

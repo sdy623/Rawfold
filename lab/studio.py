@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (QApplication,QWidget,QLabel,QTableWidget,QTableWi
     QHeaderView,QAbstractItemView,QVBoxLayout,QHBoxLayout,QFileDialog,QProgressBar,QSizePolicy,QStackedLayout,
     QDialog,QMenu,QListWidget,QListWidgetItem,QButtonGroup,QScrollArea,QSlider,QCheckBox,QLineEdit,QPlainTextEdit)
 if __package__:
+    from .photo_exif import Shot,shooting_info
     from .studio_ui import Button,Modes,fade,mark,motion_enabled,preview
     from .studio_design import ensure_type,READING_STYLE,Tick,TabStrip,Backdrop,StatusDelegate,FileDelegate,STYLE,AMBER,DIM,LIGHT,MINT,Film,Elide,icon,glyph,Scope,PanArea,Contact,SizeBars,Glass
     from .app_version import VERSION,BUILD,DISPLAY_VERSION
@@ -24,6 +25,7 @@ if __package__:
     from .raw_record import is_raw,is_archive,read_record,target_name,file_times,display_time,side_path,side_snapshot,TYPES
     from .batch import Scan,Thumbnail,Ready,Preflight,child_dir,linked,root_name
 else:
+    from photo_exif import Shot,shooting_info
     from studio_ui import Button,Modes,fade,mark,motion_enabled,preview
     from studio_design import ensure_type,READING_STYLE,Tick,TabStrip,Backdrop,StatusDelegate,FileDelegate,STYLE,AMBER,DIM,LIGHT,MINT,Film,Elide,icon,glyph,Scope,PanArea,Contact,SizeBars,Glass
     from app_version import VERSION,BUILD,DISPLAY_VERSION
@@ -197,41 +199,6 @@ def btn(text,func,art=None,style='',tip='',color=DIM,side=17):
 def restyle(widget,key,value):
     widget.setProperty(key,value)
     widget.style().unpolish(widget);widget.style().polish(widget)
-
-@lru_cache(maxsize=160)
-def exposure(path,stamp):
-    """Read only the relevant, bounded EXIF fields, never arbitrary MakerNotes."""
-    try:
-        with path.open('rb') as f:
-            head=f.read(16)
-            base=0 if head[:4]==b'II*\0' else 12
-            if base and head[6:12]!=b'Exif\0\0':return ()
-            def read(pos,n):
-                if not 0<=pos<=8*1024*1024 or n>8192:raise ValueError()
-                f.seek(base+pos)
-                data=f.read(n)
-                if len(data)!=n:raise ValueError()
-                return data
-            if read(0,4)!=b'II*\0':return ()
-            def tags(pos):
-                count=struct.unpack('<H',read(pos,2))[0]
-                return {k:(t,c,v) for k,t,c,v in struct.iter_unpack('<HHII',read(pos+2,12*count))}
-            meta=tags(struct.unpack('<I',read(4,4))[0])
-            _,length,offset=meta[272]
-            camera=read(offset,min(80,length)).split(b'\0')[0].decode('ascii','replace')
-            ex=tags(meta[34665][2])
-            def number(k):
-                fmt,count,v=ex.get(k,(0,0,0))
-                if count==1 and fmt==5:
-                    a,b=struct.unpack('<II',read(v,8))
-                    if b:return a/b
-                if count==1 and fmt in (3,4):return v
-                return 0
-            iso,t,a,mm=map(number,(34855,33434,33437,37386))
-            return tuple(s for s in (camera,f'{mm:g} mm' if mm else '',
-                f'ƒ/{a:g}' if a else '',(f'1/{round(1/t)} s' if t<.5 else f'{t:g} s') if t else '',
-                f'ISO {iso:,}' if iso else '') if s)
-    except ERRORS:return ()
 
 class Studio(QWidget):
     def __init__(self):
@@ -609,6 +576,25 @@ class Studio(QWidget):
         inf.addWidget(line());inf.addSpacing(4)
         self.scope=Scope();inf.addWidget(self.scope)
         self.scope.setToolTip('基于机内 JPEG 的 RGB 分布，非 RAW 测光数据')
+        self.shotInfo=container('shotInfo');inf.addWidget(self.shotInfo)
+        info=box(self.shotInfo,QVBoxLayout,(0,3,0,0),5)
+        self.shotValues=[]
+        for name in ('相机','镜头'):
+            row=QHBoxLayout();row.setSpacing(14);info.addLayout(row)
+            row.addWidget(label(name,'muted'))
+            value=Elide('','plain');value.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
+            value.setAccessibleName(name);row.addWidget(value,1);self.shotValues.append(value)
+        info.addSpacing(1)
+        settings=QHBoxLayout();settings.setSpacing(6);info.addLayout(settings)
+        for name in ('焦距','光圈','快门','ISO'):
+            col=QVBoxLayout();col.setSpacing(1);settings.addLayout(col)
+            col.addWidget(label(name,'count'))
+            value=label('','plain');value.setAccessibleName(name)
+            col.addWidget(value);self.shotValues.append(value)
+            if name!='ISO':settings.addStretch()
+        self.noExif=label('未读取到拍摄信息','muted');inf.addWidget(self.noExif)
+        self.show_shot(Shot())
+        self.scroll.verticalScrollBar().rangeChanged.connect(self.update_caption)
         s.addStretch()
         self.bottom=container('bottom')
         self.summary=Elide('','section');self.counter=label('就绪','note')
@@ -652,8 +638,8 @@ class Studio(QWidget):
         self.sourceMenu=btn('全部来源',self.pick_source,'down','sourceMenu','选择来源，限定处理范围')
         self.sourceMenu.setLayoutDirection(Qt.RightToLeft)
         self.batchHeading.hide();bb.insertWidget(0,self.sourceMenu)
-        self.details=btn('',self.update_scope,'info',tip='单张信息和直方图')
-        self.details.setCheckable(True)
+        self.details=btn('',self.update_scope,'info',tip='拍摄信息与预览直方图')
+        self.details.setCheckable(True);self.details.setChecked(True)
         self.queueMenu=btn('•••',self.queue_actions,tip='移出项目、清空队列或重做任务')
         self.queueMenu.setFixedSize(35,32)
         for b in (self.follow,self.listbtn,self.gridbtn,self.single,self.details,self.queueMenu):bb.addWidget(b)
@@ -855,7 +841,7 @@ class Studio(QWidget):
         self.queueMenu.setEnabled(not self.scan and not busy)
         self.taskLine.setVisible(not complete)
         self.device.setVisible(not narrow and not self.filtered() and (single or finished or not n))
-        self.details.setVisible(single and not narrow)
+        self.details.setVisible(single)
         self.density.setVisible(self.stack.currentIndex()==3 and not narrow)
         self.typesLine.setVisible(not narrow and self.stack.currentIndex()==2)
         self.query.setVisible(not busy and (not single or self.filtered()))
@@ -895,7 +881,6 @@ class Studio(QWidget):
             formats=Counter(self.paths[i].suffix[1:].upper() if is_raw(self.paths[i]) else '归档' for i in self.filteredRows if i<len(self.paths))
         self.typesLine.setText('   '.join(f'{k}  {v:,}' for k,v in formats.items()))
         self.sources.setEnabled(not self.worker and not self.scan)
-        self.details.setToolTip('显示机内预览直方图')
         current=self.source_label(self.scopeKey)
         self.sourceMenu.setText(' '+self.sourceMenu.fontMetrics().elidedText(current,Qt.ElideMiddle,92 if self.width()<1090 else 168)+'  ')
         self.sourceMenu.setToolTip(self.sourceMenu.text().strip()+' · 选择处理来源')
@@ -959,7 +944,6 @@ class Studio(QWidget):
         if self.focusbtn.isChecked():self.focus_view()
         elif self.filtered() and (self.query.hasFocus() or self.stack.currentIndex()!=1):self.reset_filter()
         elif self.stack.currentIndex()==1 and self.paths:self.switch_view(self.backView)
-        elif self.details.isChecked():self.details.setChecked(False);self.update_scope()
         else:self.show_batch()
 
     def inspect_item(self,row,column):
@@ -1344,7 +1328,8 @@ class Studio(QWidget):
         self.completedMode='';self.outputs.clear();self.processed=0
         self.table.horizontalHeaderItem(4).setText('XMP')
         self.proofs.clear();self.active=-1;self.phase=''
-        if self.action.currentData().startswith('pack'):self.heading.setText('压缩归档')
+        mode=self.action.currentData()
+        self.heading.setText('压缩归档' if mode.startswith('pack') else DETAIL[mode][0])
         self.scroll.verticalScrollBar().setValue(0)
         self.slide.stop();self.progress.setValue(0);self.progress.setToolTip('进度条只统计成功项')
         restyle(self.progress,'complete',False)
@@ -1861,7 +1846,7 @@ class Studio(QWidget):
             self.unchecked.clear();self.roots.clear();self.rel.clear();self.skippedInfo=''
             self.saved[True]=[];self.saved[False]=[]
         self.paths.clear();self.bytes.clear();self.filteredRows=[];self.noMatches.hide();self.view.show();self.rebuild_sources()
-        self.details.setChecked(False)
+        self.show_shot(Shot())
         self.helpLine.clear()
         self.table.setRowCount(0);self.film.clear()
         self.listbtn.setChecked(True);self.gridbtn.setChecked(False);self.single.setChecked(False)
@@ -2014,9 +1999,8 @@ class Studio(QWidget):
         if img is not None:
             thumb=QIcon(QPixmap.fromImage(img));path=self.paths[i]
             self.table.item(i,0).setIcon(thumb);self.film.item(i).setIcon(thumb)
-            try:fields=exposure(path,path.stat().st_mtime_ns) if not is_raw(path) or path.suffix.lower()=='.cr2' else ()
-            except OSError:fields=()
-            extra=next((text for text in fields if text.startswith('ISO ')),f'{self.bytes[path]/1e6:.1f} MB')
+            iso=shooting_info(path,quick=True).iso if is_archive(path) or path.suffix.lower()=='.cr2' else ''
+            extra='ISO '+iso if iso else f'{self.bytes[path]/1e6:.1f} MB'
             self.film.item(i).setData(Qt.UserRole+1,extra)
         while len(self.cache)>96:
             j,_=self.cache.popitem(last=False)
@@ -2078,10 +2062,9 @@ class Studio(QWidget):
         self.show_files()
         self.switch_view(1 if self.stack.currentIndex()==3 else 3)
 
-    def focus_view(self,*args):
+    def focus_view(self,checked=None):
         if not self.paths or self.stack.currentIndex()!=1:return
-        focus=self.focusbtn.isChecked() if args else not self.focusbtn.isChecked()
-        self.focusbtn.setChecked(focus)
+        if checked is None:self.focusbtn.toggle()
         self.update_scope()
         self.delay.start(1)
 
@@ -2116,6 +2099,25 @@ class Studio(QWidget):
             for bar in (area.horizontalScrollBar(),area.verticalScrollBar()):bar.setValue(bar.maximum()//2)
         QTimer.singleShot(0,dialog,center)
         dialog.exec();dialog.deleteLater()
+
+    def show_shot(self,shot):
+        self.shot=shot
+        available=any(shot[:6])
+        self.shotInfo.setVisible(available)
+        self.noExif.setVisible(not available)
+        for field,text in zip(self.shotValues,shot[:6]):
+            field.setText(text or '—')
+
+    def update_caption(self):
+        if self.stack.currentIndex()!=1 or self.lastImage is None:return
+        # A short inspector can push EXIF below the fold. Keep essential
+        # settings beside the image, including in distraction-free mode.
+        caption='机内 JPEG'
+        if self.photoInfo.isHidden() or self.focusbtn.isChecked() or self.scroll.verticalScrollBar().maximum():
+            caption=self.shot.summary() or caption
+        elif self.shot.captured:
+            caption+='    ·    拍摄于  '+self.shot.captured
+        self.meta.setText(caption)
 
     def show_photo(self,*args):
         i=self.table.currentRow()
@@ -2152,11 +2154,10 @@ class Studio(QWidget):
             elif i in self.outputs:
                 badge='仅导出' if self.outputs[i].suffix.lower()=='.jpg' and self.outputs[i]!=p else '内置摘要一致'
             self.previewStatus.setText(f'{badge}    ·    {self.dims}')
-            try:fields=exposure(self.paths[i],self.paths[i].stat().st_mtime_ns)
-            except OSError:fields=()
-            self.meta.setText('     '.join(fields) or '机内 JPEG')
+            self.show_shot(shooting_info(p))
         except ERRORS:
             self.image.reset();self.image.setText('无法读取机内预览');self.lastImage=None
+            self.show_shot(Shot())
             self.previewStatus.clear();self.meta.setText('');self.zoom.hide();self.loupe.hide()
         self.update_scope()
 
@@ -2172,6 +2173,7 @@ class Studio(QWidget):
         self.workspace_state(busy,complete,packing)
         self.photoInfo.setVisible(self.details.isChecked() and not busy and
                                   self.stack.currentIndex()==1 and self.lastImage is not None)
+        self.update_caption()
 
     def resizeEvent(self,event):
         super().resizeEvent(event)
@@ -2457,6 +2459,9 @@ if __name__=='__main__':
                 app.processEvents();time.sleep(.01)
             if (window.action.currentData()!='pack-refine' or window.image.pixmap().isNull()
                 or window.film.item(0).icon().isNull() or window.grab().isNull()):sys.exit(4)
+            shot=shooting_info(sample)
+            if (not all(shot[:6]) or window.shot!=shot or not window.shotInfo.isVisible()
+                    or tuple(v.text() for v in window.shotValues)!=shot[:6]):sys.exit(12)
             window.returnBatch.click()
             if not window.quick.primary.isVisible() or not window.quick.primary.isEnabled():sys.exit(4)
             window.quick.primary.click()
@@ -2474,6 +2479,7 @@ if __name__=='__main__':
                     or digest(src) in report or 'Version 3, 29 June 2007' not in LICENSE.read_text(encoding='utf-8')):
                 sys.exit(11)
             arc=window.outputs[0]
+            if shooting_info(arc)!=shot:sys.exit(12)
             run_one(arc,'verify',folder)
             _,restored=run_one(arc,'unpack',folder)
             if src.read_bytes()!=restored.read_bytes() or digest(arc)!=window.proofs[0]['archive_sha256']:sys.exit(6)
