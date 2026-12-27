@@ -328,7 +328,7 @@ class BatchView(QWidget):
         self.meter = QProgressBar()
         self.meter.setRange(0, 1000)
         self.meter.setFixedHeight(6)
-        self.meter.setAccessibleName(tr('成功处理的文件占本批的比例'))
+        self.meter.setAccessibleName(tr('整批处理进度，包括失败和跳过项'))
         self.meter.setTextVisible(False)
         result.addWidget(self.meter)
         owner.progress.valueChanged.connect(self.meter.setValue)
@@ -341,12 +341,8 @@ class BatchView(QWidget):
         self.notice = text('notice')
         self.notice.setFixedHeight(32)
         self.feedback.addWidget(self.notice, 1)
-        self.retry = button(tr('重试未完成项'), owner.prepare_missing, 'retry')
-        self.retry.setIcon(icon('reset', AMBER, 16))
-        self.retry.setIconSize(QSize(16, 16))
-        self.retry.setToolTip(tr('只勾选本批未完成的文件。不会自动开始，也不会覆盖已保存的文件。'))
-        self.retry.setAccessibleDescription(self.retry.toolTip())
-        self.feedback.addWidget(self.retry)
+        self.saved = button('', owner.next_task, 'quiet')
+        self.feedback.addWidget(self.saved)
         bottom = layout(gap=0)
         main.addLayout(bottom)
         self.badge = QLabel()
@@ -378,7 +374,7 @@ class BatchView(QWidget):
         self.primary.setFixedSize(column, height)
         side = 22 if large else 20
         self.primary.setIconSize(QSize(side, side))
-        self.next.setFixedSize(108 if large else 96, height)
+        self.next.setFixedSize(118 if large else 106, height)
         for choice in self.presets.values():
             choice.setFixedWidth(option_width)
         self.picker.setFixedWidth(column-self.destMenu.width())
@@ -438,8 +434,7 @@ class BatchView(QWidget):
             for action, checked in ((keep, not w.askRecycle), (ask, w.askRecycle)):
                 action.setCheckable(True)
                 action.setChecked(checked)
-            ask.setEnabled(w.fsEnabled and recycle.supported() and w.batchReady==len(w.paths)
-                           and not w.waitingCheck and not w.batchSkipped)
+            ask.setEnabled(w.can_review_originals())
             choice = menu.exec(self.policy.mapToGlobal(QPoint(0, -menu.sizeHint().height()-4)))
             if choice == keep or choice == ask:
                 w.askRecycle = choice == ask and ask.isEnabled()
@@ -500,7 +495,9 @@ class BatchView(QWidget):
         if w.scan:
             return
         if w.completedMode:
-            if w.outputs:
+            if w.problems:
+                w.prepare_missing()
+            elif w.outputs:
                 w.next_task()
             else:
                 self.open_files()
@@ -544,19 +541,23 @@ class BatchView(QWidget):
         self.add.setText(tr(' 添加') if wide else '')
         self.add.setFixedWidth((84 if w.reading else 78) if wide else 36)
         self.files.setText(tr('文件明细 ') if not finished else tr('查看明细 '))
-        self.retry.setVisible(finished and bool(w.problems))
+        partial = finished and bool(w.problems)
+        style(self.title,'warning',partial)
+        self.saved.setVisible(partial and bool(w.outputs))
+        self.primary.setToolTip(w.retry_hint() if partial else '')
+        self.primary.setAccessibleDescription(self.primary.toolTip())
         self.next.setVisible(finished)
         self.notice.setText('')
         style(self.title,'filename',planning and len(w.batchName)>18)
         self.meter.setValue(w.progress.value())
-        self.badge.setPixmap(glyph('verify' if packing or mode=='verify' else mode, MINT if packing else DIM, 20))
+        self.badge.setPixmap(glyph('verify' if packing or mode=='verify' else mode, AMBER if partial else MINT if packing else DIM, 20))
         if planning:
             self.plan(mode, packing)
         else:
             self.result(mode, packing, busy)
         # A preference is not permission. Keep the original until the review
         # dialog is explicitly confirmed, and never offer it for a partial set.
-        pick = planning and packing and w.fsEnabled and recycle.supported()
+        pick = planning and packing and w.can_review_originals()
         review = bool(finished and packing and w.recyclePlan)
         self.policy.setVisible(pick or review)
         if pick or review:
@@ -575,7 +576,7 @@ class BatchView(QWidget):
             self.notice.setText(tr('原片仍在原处，移至回收站前需要确认'))
         if not w.omitted.isHidden():
             self.notice.setText('   ·   '.join(filter(None, [self.notice.original, tr('上一批另有 {0:,} 张未归档，请保留原片').format(w.missed)])))
-        if w.batchMessage and not self.notice.original:
+        if w.batchMessage and (finished or (planning and not (w.batchSkipped or w.destinationError or w.wrongType))):
             self.notice.setText(w.batchMessage)
         warn = (finished and bool(w.problems)) or (planning and w.batchSkipped > 0)
         name = 'alert' if warn else 'quiet'
@@ -588,7 +589,8 @@ class BatchView(QWidget):
         self.notice.setAccessibleName(self.notice.original)
         self.title.setAccessibleName(self.title.original)
         self.meta.setAccessibleName(self.meta.original)
-        style(self.notice,'quiet',review or (planning and not (w.destinationError or w.wrongType or w.batchSkipped)))
+        style(self.notice,'quiet',review or (finished and not partial and not w.batchMessage and w.omitted.isHidden())
+              or (planning and not (w.destinationError or w.wrongType or w.batchSkipped)))
         self.thumb.update()
 
     def plan(self, mode, packing):
@@ -609,7 +611,14 @@ class BatchView(QWidget):
         elif packing and not skipped and (not xmp or self.width()>=608):
             tags.append(w.batchTypes)
         sep = '  ·  ' if self.width()>=610 and not xmp else ' · '
-        self.meta.setText(sep.join(filter(None, tags)) if count else tr('打开文件明细，调整筛选或勾选照片'))
+        if count:
+            # Fit whole units. Never display a byte total like “32.…B”.
+            compact = [f'{count:,} / {quantity:,}' if scoped else f'{count:,} {noun}', w.pretty_size(size)]
+            self.meta.setText(sep.join(filter(None,tags)), (
+                ' · '.join(compact+([f'XMP {xmp:,}'] if xmp else [])), ' · '.join(compact),
+                f'{count:,} · '+w.pretty_size(size)))
+        else:
+            self.meta.setText(tr('打开文件明细，调整筛选或勾选照片'))
         generic = packing and not w.batchHint.isHidden()
         writes = mode != 'verify'
         self.place.setVisible(writes)
@@ -641,21 +650,26 @@ class BatchView(QWidget):
         if w.destChosen:
             self.folder_caption()
         warnings = [self.notice.original] if self.notice.original else []
+        if w.retrying:
+            warnings = [tr('仅勾选未完成项，请重新选择保存位置') if writes and not w.destChosen else
+                        tr('仅重试勾选项，不重复处理已完成的文件')]
         if skipped:
             reason = tr('{0}，').format(w.skipLabel) if w.skipLabel else ''
             self.files.setText(tr('{0:,} 项{1}将跳过 ').format(skipped, reason))
             if w.skipLabel==tr('重名'):
-                first = w.skipName+(tr(' 等 {0:,} 项').format(skipped) if skipped>1 else '')
-                warnings.insert(0, first+tr(' 重名，可更换保存位置'))
+                warnings = [tr('重名，可更换保存位置')+'  ·  '+w.skipName]
         if generic and not w.choices.isHidden():
             warnings.append(w.batchHint.text().split(tr('。'))[0])
         if w.skippedInfo and packing:
             warnings.append(tr('已忽略：')+w.skippedInfo)
         if warnings:
-            self.notice.setText('   ·   '.join(warnings))
+            self.notice.setText('   ·   '.join(warnings), (warnings[0],))
+        elif w.destChosen and writes and n and not w.waitingCheck:
+            self.notice.setText(w.diskLine.text())
         if w.destinationError or w.wrongType:
             self.notice.setText(w.destinationError or w.status.text())
-        self.assurance.setText(tr('逐张验证，保留原片') if packing else tr('不改动归档') if mode=='verify' else tr('不覆盖已有文件'))
+        self.assurance.setText((tr('仅处理部分，保留原片') if scoped or skipped else tr('逐张验证，保留原片'))
+                               if packing else tr('不改动归档') if mode=='verify' else tr('不覆盖已有文件'))
         self.assurance.setToolTip(w.diskLine.text() if w.destChosen and mode!='verify' else w.safety.text())
         art = 'import' if packing else mode
         if w.waitingCheck:
@@ -680,56 +694,47 @@ class BatchView(QWidget):
         rows = w.jobRows or ()
         total, done = len(rows), len(w.outputs)
         verb = tr('归档') if packing else {'verify':tr('校验'), 'unpack':tr('还原'), 'preview':tr('导出')}[mode]
-        self.thumb.rows = ((w.active,) if w.active>=0 else w.coverRows) if busy else tuple(islice(w.outputs,3)) or rows[:3]
+        if busy:
+            self.thumb.rows = (w.active,) if w.active>=0 else w.coverRows
+        elif done<total:
+            self.thumb.rows = tuple(islice((i for i in rows if i not in w.outputs),3))
+        else:
+            self.thumb.rows = rows[:3]
         self.amount.setText(f'{done:,} / {total:,}')
         style(self.amount, 'tone', 'normal')
         self.amount.setVisible(busy or packing or done<total)
-        self.meter.setVisible(busy or done<total)
+        self.meter.setVisible(busy)
         if busy:
-            self.title.setText(tr('正在')+verb if w.go.isEnabled() else tr('完成当前文件后停止'))
+            self.title.setText(w.running_title() if w.go.isEnabled() else tr('完成当前文件后停止'))
             phase = {'encode':tr('压缩中'), 'restore':tr('还原检查'), 'compare':tr('逐字节比对'), 'passed':tr('验证通过')}.get(w.phase)
             name = w.paths[w.active].name if w.active>=0 else tr('准备中…')
             self.meta.setText((phase+'  ·  ' if phase else '')+name)
-            self.stage.setText(tr('已还原并验证') if packing else tr('已')+verb)
-            self.amount.setText(f'{done:,} / {total:,}')
-            self.location.setText(w.liveStats.text() if packing else w.counter.text())
+            self.stage.setText(tr('整批进度'))
+            self.amount.setText(f'{w.processed:,} / {total:,}')
+            verified = tr('已验证 {0:,} 张').format(done) if packing else tr('成功 {0:,}').format(done)
+            self.location.setText(verified+'    ·    '+w.liveStats.text())
             self.assurance.setText(tr('移动原片前会再次确认') if packing and w.askRecycle and w.worker.recycle else
                                    tr('停止后保留已完成的文件'))
             self.primary_action(tr('完成本张后停止') if w.go.isEnabled() else tr('正在收尾…'), enabled=w.go.isEnabled(), stop=True)
             return
         missed = total-done
-        if not done:
-            self.title.setText(verb+tr('未完成'))
-        elif packing:
-            self.title.setText(tr('已归档并验证 {0:,} 张').format(done))
+        if missed:
+            self.incomplete(mode,packing,verb,missed)
+            return
+        if packing:
+            self.title.setText(tr('已归档并验证 {0:,} 张').format(done),(tr('已验证 {0:,} 张').format(done),))
         elif mode=='preview':
             self.title.setText(tr('已导出 {0:,} 张预览').format(done))
         else:
-            self.title.setText(tr('已{0} {1:,} 份归档').format(verb, done))
-        if missed:
-            noun = tr('张',missed) if packing else tr('份',missed)
-            self.retry.setText(tr('重试 {0:,} {1}').format(missed, noun))
-            self.files.setText(tr('{0:,} {1}未{2}  ·  查看原因 ').format(missed, noun, verb))
-            self.assurance.setText(tr('请保留原片') if packing else tr('请保留原归档'))
-            if missed == 1:
-                missing = next(i for i in rows if i not in w.outputs)
-                detail = w.table.item(missing,2).text()
-                self.notice.setText(w.paths[missing].name+'  ·  '+detail)
-            else:
-                self.notice.setText(tr('{0:,} {1}未完成，点击上方查看原因').format(missed, noun))
-        if packing and done:
+            self.title.setText((tr('已校验 {0:,} 份归档') if mode=='verify' else tr('已还原 {0:,} 份归档')).format(done))
+        if packing:
             before, after = w.matchedBytes, w.packedBytes
             change = tr('节省 ') if before>=after else tr('增加 ')
-            # Keep both sizes intact even when a failure action shares the
-            # header. In this case the fraction owns the right side below.
             self.meta.setText(w.pretty_size(before)+' → '+w.pretty_size(after))
-            if missed:
-                self.stage.setText(tr('已验证 · ')+change+w.savings.text())
-            else:
-                self.stage.setText(change+w.pretty_size(abs(before-after)))
-                self.amount.setText(w.savings.text())
-                style(self.amount, 'tone', 'good' if before>=after else 'warn')
-        elif done:
+            self.stage.setText(change+w.pretty_size(abs(before-after)))
+            self.amount.setText(w.savings.text())
+            style(self.amount, 'tone', 'good' if before>=after else 'warn')
+        else:
             self.meta.setText(w.batchName)
             if mode=='unpack':
                 sidecars = sum(w.xmpCounts.get(i, 0) for i in w.outputs)
@@ -737,19 +742,43 @@ class BatchView(QWidget):
             else:
                 stage = tr('归档内置的 SHA-256 一致') if mode=='verify' else tr('导出的预览不含 RAW 数据')
             self.stage.setText(stage)
-        else:
-            self.meta.setText(w.batchName)
-            self.stage.setText(tr('没有成功的文件'))
-        if done and mode!='verify':
+        if mode!='verify':
             path = (short_path(w.folder, self.location.fontMetrics(), self.location.width()-80)
                     if w.folder else tr('各原文件旁'))
             self.location.setText(tr('保存至  ')+path)
             self.location.setToolTip(str(w.folder or tr('各原文件旁')))
         else:
-            self.location.setText(tr('仅校验，不写入文件') if mode=='verify' else tr('打开明细查看每个文件的处理结果'))
-        if not missed:
-            self.assurance.setText(tr('原片未改动') if packing else tr('原文件未改动'))
-        if not done:
-            self.files.setText(tr('文件明细 '))
-        self.primary_action((tr('还原已通过的文件…') if mode=='verify' else tr('打开文件夹')) if done else tr('查看问题'),
-                            art='folder' if done and mode!='verify' else None)
+            self.location.setText(tr('仅校验，不写入文件'))
+        self.assurance.setText(tr('原片未改动') if packing else tr('原文件未改动'))
+        outside=len(w.paths)-total
+        if outside:
+            self.notice.setText(tr('另有 {0:,} 项不在本次范围内').format(outside))
+        self.primary_action(tr('还原已通过的文件…') if mode=='verify' else tr('打开文件夹'),
+                            art='folder' if mode!='verify' else None)
+
+    def incomplete(self,mode,packing,verb,missed):
+        w=self.owner
+        failed=missed-len(w.jobSkipped)-len(w.jobUntouched)
+        self.title.setText(tr('已停止') if w.jobStopped else verb+tr('未完成'))
+        self.files.setText(tr('查看原因'))
+        self.saved.setText(tr('还原已通过的文件…') if mode=='verify' else tr('打开文件夹'))
+        counts=[]
+        if failed:counts.append(tr('失败 {0:,} 项').format(failed))
+        if w.jobSkipped:counts.append(tr('跳过 {0:,} 项').format(len(w.jobSkipped)))
+        if w.jobUntouched:counts.append(tr('未处理 {0:,} 项').format(len(w.jobUntouched)))
+        self.meta.setText('  ·  '.join(counts),(' · '.join(counts),))
+        self.stage.setText(tr('已归档并验证') if packing else tr('已完成'))
+        self.assurance.setText(tr('请保留原片') if packing else tr('请保留原归档'))
+        if packing and w.outputs:
+            before,after=w.matchedBytes,w.packedBytes
+            delta=tr('节省 ') if before>=after else tr('增加 ')
+            self.location.setText(w.pretty_size(before)+' → '+w.pretty_size(after)+'    ·    '+delta+w.savings.text())
+        else:
+            self.location.setText(tr('没有成功的文件') if not w.outputs else w.batchName)
+        if missed==1:
+            i=self.thumb.rows[0]
+            reason=w.table.item(i,2).text()
+            self.notice.setText(w.paths[i].name+'  ·  '+reason,(reason,))
+        else:
+            self.notice.setText(tr('仅重新选择未完成项，不会覆盖已有文件'))
+        self.primary_action(w.retry_label(), art='reset')

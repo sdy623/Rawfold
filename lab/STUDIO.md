@@ -1,8 +1,12 @@
-# Rawfold 0.1.0 · Build 18 · Lossless RAW compression / 相机 RAW 无损压缩归档
+# Rawfold 0.1.0 · Build 19 · Lossless RAW compression / 相机 RAW 无损压缩归档
 
 ## English
 
-**New in Build 18:** Supported 14-bit Canon CR3 stills use dedicated RAW or C-RAW compression. Keep the matching decoder. Build 17 can display the JPEG, but cannot restore these new packets. The camera's recording mode is preserved: archiving C-RAW cannot recover information discarded in the camera.
+**Build 19 · Batch controls:** Switching between RAW and archive queues preserves your pending filters and selections. Files added to a filtered or partially checked queue start unchecked. Review the count before starting. Space activates the focused control; zoom with Space when the preview or filmstrip has focus.
+
+The progress bar counts processed files, including failures and skips. The verified count is separate. If the batch is incomplete, review the reason and choose **Retry**. Only unfinished items are selected. For archiving or restoring, choose a destination again and explicitly start. Existing files are never replaced. A partial batch cannot move originals to the Recycle Bin.
+
+**CR3 since Build 18:** Supported 14-bit Canon CR3 stills use dedicated RAW or C-RAW compression. Keep the matching decoder. Build 17 can display the JPEG, but cannot restore these new packets. The camera's recording mode is preserved: archiving C-RAW cannot recover information discarded in the camera.
 
 **Previews:** CR3 archives normally end in `.RAWARC.JPG`. Supported HDR captures end in `.RAWARC.HEIC` and retain the full camera HEVC tiles without transcoding. Studio needs Windows HEIF/HEVC support to display them, not to archive, verify or restore. [Benchmarks](../benchmarks/18/BENCHMARK.md)
 
@@ -15,6 +19,8 @@
 5. **••• → Compression feedback** saves a local summary. Do not share the full verification JSON: it may contain private names and paths.
 
 ## 简体中文
+
+**Build 19 · 批量操作：** 切换原片和归档队列时，分别保留待处理的筛选与勾选。已有筛选或只勾选了部分文件时，新追加的文件默认不勾选。开始前请核对张数。空格键操作当前聚焦的控件；仅在预览图或底片栏聚焦时切换缩放。
 
 **界面语言：** 右上角 **••• → Language / 语言 → 简体中文** 或 **English**。首次打开按 Windows 显示语言选择（中文系统用简体中文，其他系统用英文），之后记住当前用户的选择。空队列可立即切换；已有队列或核验报告时下次启动生效。请先完成任务并保存报告。
 
@@ -34,8 +40,8 @@ Windows x64 · GNU GPL v3（GPL-3.0-only），当前为未签名的实验版本�
 2. **默认整批处理**。小窗显示来源、张数、原片大小和配对的 XMP 数量。继续拖入，或点「＋」追加文件夹或文件。在「保存位置」一行点击「选择文件夹」指定目录，不会立即开始。只有明确使用该按钮旁的下拉菜单，才会写在原文件旁。要更改、复制完整路径或撤销，点击已选路径。另存保留文件夹结构，重名的 DCIM 分为 DCIM 和 DCIM (2)。同名文件不覆盖，按卷检查空间。**请勿在处理时拔卡、移动或修改文件。**
 3. **按需打开文件明细**。有同名文件时，概览保留本批总数并显示首个冲突文件名。点「将跳过」查看原因，或换个保存位置。Ctrl+F 搜索路径或名称，点勾选框或按 X 排除文件，Shift 连选，Ctrl+A 全选当前筛选，Ctrl+Shift+A 全部取消。只处理当前筛选中已勾选的照片，包括滚动区外的匹配项。零命中不会运行。「返回概览」收起清单并保留处理范围。清除筛选会重新纳入其他来源仍被勾选的照片。请核对右下角张数。
 4. **高压缩**（默认）优先节省空间，**标准压缩**优先速度。均为无损，始终核对原片。支持的 EOS CR2、部分 14 位 Sony ARW、Nikon NEF 和 Fujifilm X-Trans RAF 自动选择合适的路径。**Build 18 新增**部分 14 位 Canon CR3 的 RAW、C-RAW 专用压缩，须保留配套解码器，Build 17 不能还原新包。C-RAW 还原到相机写出的文件，不会补回相机已舍弃的信号。只含通用格式时不显示无效的压缩级别。支持的 HDR 照片原样封装全尺寸 HEVC 瓦片，输出 `.RAWARC.HEIC`。Windows 的 HEIF/HEVC 组件仅用于显示，不影响归档、校验或还原。没有合适的预览时拒绝归档。原片与成品各限 96 MiB。压缩后，在本次队列核对实际产物大小和每张结果。
-5. **点击“归档 N 张”**。已发现的冲突和无预览文件会跳过，未加载的预览问题也可能在运行时发现。每张先暂存，独立进程还原原片及边车，逐字节和 SHA-256 核对，比较文件时间和四个属性，再复查源和归档，无覆盖移入。单张失败不阻断后续项。“完成本张后停止”先完成本张。进度条只计成功项。查看别的照片可暂离，点“跟随进度”返回。
-6. 结果只统计本次范围。「打开文件夹」打开输出位置，「下一批」清空队列和目标，不删除文件。有遗漏时点「查看原因」定位到未完成项，点错误提示右侧的「重试 N 张」只勾选未完成项，重新选择目标并确认，已成功的项目不会自动再跑。重试前如需整批核验报告，请先导出。点「查看明细」，选中成功项可看「单张凭证」，双击状态也能看。节省率只统计成功项，分母包括随附 XMP。JSON 核验报告不会覆盖已有文件；切换后可从右上角 ••• 菜单导出最近一批，下一批归档完成或退出会清除内存记录。报告不是恢复依赖，也不代表今后归档一直完好。
+5. **点击“归档 N 张”**。已发现的冲突和无预览文件会跳过，未加载的预览问题也可能在运行时发现。每张先暂存，独立进程还原原片及边车，逐字节和 SHA-256 核对，比较文件时间和四个属性，再复查源和归档，无覆盖移入。单张失败不阻断后续项。“完成本张后停止”先完成本张。整批进度包含已经处理的失败项和跳过项，已验证张数单独显示。查看别的照片可暂离，点“跟随进度”返回。
+6. 结果只统计本次范围。「打开文件夹」打开输出位置，「下一批」清空本批队列和目标，不删除文件。有遗漏时点「查看原因」定位到未完成项。主按钮「重试 N 张」只勾选未完成项，重新选择目标并确认才开始，已成功的项目不会自动再跑。重试前如需整批核验报告，请先导出。点「查看明细」，选中成功项可看「单张凭证」，双击状态也能看。节省率只统计成功项，分母包括随附 XMP。JSON 核验报告不会覆盖已有文件；切换后可从右上角 ••• 菜单导出最近一批，下一批归档完成或退出会清除内存记录。报告不是恢复依赖，也不代表今后归档一直完好。
 7. “校验 N 份归档”把成功项放进校验队列，不会立即开始。**校验**完整解码并核对内置摘要，无需外部原片。**还原**另存为 `.restored.CR2`、`.restored.NEF` 等，带出归档时的 XMP。右上角 ••• → **导出机内预览**只生成普通 JPEG 或 HEIC，不能从它恢复原片。在各任务也可直接拖入归档目录。
 
 ## 边车归档和命名

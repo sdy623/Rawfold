@@ -1,6 +1,6 @@
 # Building Rawfold
 
-[English README](../README.md) · [简体中文](#中文) · [Format and compatibility](../FORMAT-LAB.md) · [Package checks](../benchmarks/18/windows-010-build18.log)
+[English README](../README.md) · [简体中文](#中文) · [Format and compatibility](../FORMAT-LAB.md) · [Build 18 package checks](../benchmarks/18/windows-010-build18.log)
 
 Target: **Windows x64**, CPython 3.12, Zig 0.13.0, PySide6 Essentials 6.12.1. Run PowerShell from the project root. The desktop app and the CLI share the same C++20 engine.
 
@@ -75,18 +75,18 @@ foreach ($cpu in 'avx2','vnni') {
     & $py tools/build.py --stage cr3jpeg --simd $cpu
     if ($LASTEXITCODE) { throw "Compilation failed: $cpu" }
 }
-& $py tools/package.py Rawfold010b18Release --stage cr3jpeg --onefile
+& $py tools/package.py Rawfold010b19Release --stage cr3jpeg --onefile
 if ($LASTEXITCODE) { throw 'Freezing failed' }
 ```
 
-The app folder is `build/Rawfold010b18Release/dist/Rawfold`. Keep it intact. To generate the MSI, ZIP, standalone EXE and SHA-256 list, extract [WiX 3.14.1](https://github.com/wixtoolset/wix3/releases/tag/wix3141rtm) `wix314-binaries.zip` into `build/wix314`. The tested toolset ZIP had SHA-256 `6ac824e1642d6f7277d0ed7ea09411a508f6116ba6fae0aa5f2c7daa2ff43d31`. Windows Installer must be available for ICE validation.
+The app folder is `build/Rawfold010b19Release/dist/Rawfold`. Keep it intact. To generate the MSI, ZIP, standalone EXE and SHA-256 list, extract [WiX 3.14.1](https://github.com/wixtoolset/wix3/releases/tag/wix3141rtm) `wix314-binaries.zip` into `build/wix314`. The tested toolset ZIP had SHA-256 `6ac824e1642d6f7277d0ed7ea09411a508f6116ba6fae0aa5f2c7daa2ff43d31`. Windows Installer must be available for ICE validation.
 
 ```powershell
-& $py tools/windows_release.py build/Rawfold010b18Release --wix build/wix314
+& $py tools/windows_release.py build/Rawfold010b19Release --wix build/wix314
 if ($LASTEXITCODE) { throw 'Packaging failed' }
 ```
 
-Output: `build/Rawfold-0.1.0-build18-Windows-x64/`. Use a new stage and `--out build/<new-name>` for a repeat. [Release identity](../lab/app_version.py): product 0.1.0, file version 0.1.0.18, build 18. [Build 17 source](https://github.com/sdy623/Rawfold/tree/898d2e31df4ded5675146a8645799aa3a0267f6f) remains available. The MSI uses the same UpgradeCode and a new ProductCode. The published packages include the optional Nikon sample. To include it, copy `bin/example/RPU898.NEF.RAWARC.JPG` from a verified portable package into `build/cr3jpeg/example/` before packaging. The packager checks its digest and restores it for verification. Fresh builds may have different digests.
+Output: `build/Rawfold-0.1.0-build19-Windows-x64/`. Use a new stage and `--out build/<new-name>` for a repeat. [Release identity](../lab/app_version.py): product 0.1.0, file version 0.1.0.19, build 19 (local build; the published Build 18 links are unchanged). [Build 17 source](https://github.com/sdy623/Rawfold/tree/898d2e31df4ded5675146a8645799aa3a0267f6f) remains available. The MSI uses the same UpgradeCode and a new ProductCode. The published packages include the optional Nikon sample. To include it, copy `bin/example/RPU898.NEF.RAWARC.JPG` from a verified portable package into `build/cr3jpeg/example/` before packaging. The packager checks its digest and restores it for verification. Fresh builds may have different digests.
 
 Run `python -B tools/language_test.py -v` with the desktop dependencies installed to check translations, preferences and queue protection. To test a particular launch language, set `$env:RAWFOLD_LANG='en'` or `'zh'` for that process. Unset it to use the saved choice or Windows display language.
 
@@ -99,4 +99,4 @@ Run `python -B tools/language_test.py -v` with the desktop dependencies installe
 
 ## Third-party material
 
-The fixed [FLZ](../flz/LICENSE) sources are used under MIT. [JPEG XL headers and import libraries](../third_party/jxl/LICENSE) and [zlib](../third_party/zlib-1.3.1/LICENSE) are described in [third_party](../third_party/README.md). The app uses [Inter](../lab/licenses/Inter-OFL.txt) for the wordmark and a renamed [Noto Sans SC subset](../lab/licenses/RawfoldSans-OFL.txt) for the interface. See [runtime notices](../lab/licenses/) and retain component licenses when redistributing. Use `tools/ui_font.py` only when intentionally rebuilding the UI subset.
+The fixed [FLZ](../flz/LICENSE) sources are used under MIT. [JPEG XL headers and import libraries](../third_party/jxl/LICENSE) and [zlib](../third_party/zlib-1.3.1/LICENSE) are described in [third_party](../third_party/README.md). The app uses [Inter](../lab/licenses/Inter-OFL.txt) for the wordmark and a renamed [Noto Sans SC variable font](../lab/licenses/RawfoldSans-OFL.txt) for the interface. See [runtime notices](../lab/licenses/) and retain component licenses when redistributing. Use `tools/ui_font.py` only when intentionally rebuilding the UI typeface. Keep the full character map: paths, camera names and EXIF fields can contain characters that never appear in the translation catalog.

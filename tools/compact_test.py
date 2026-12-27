@@ -79,14 +79,14 @@ def check_type(large):
              (w.nav['pack'],15,400),(w.trial,14,400),
              (q.title,20,600),(q.meta,14,400),(q.levelTitle,15,500),
              (q.hint,14,400),(q.picker,15,500),(q.folder.name,14,400),
-             (q.assurance,14,400),(q.primary,16,500),(q.retry,14,400),
+             (q.assurance,14,400),(q.primary,16,500),(q.saved,14,400),
              (q.stage,17,500),(q.amount,22,500),(q.location,14,400))
     for widget, size, weight in samples:
         widget.ensurePolished()
         font=widget.font()
         need(font.pixelSize()==size+(2 if large else 0) and font.weight()==weight,
              ('type scale',widget.objectName(),font.pixelSize(),font.weight()))
-        layout=QTextLayout('无损归档还原校验 RAW 21.10%',font)
+        layout=QTextLayout('无损归档还原校验 RAW 21.10% 東京湾／秋葉原 · 摄影备份·旅行人像精选',font)
         layout.beginLayout()
         layout.createLine()
         layout.endLayout()
@@ -124,7 +124,7 @@ def shot(tag):
         for item in (q.hint,q.levelTitle,q.levelIcon):
             need(q.level.rect().contains(item.geometry()),(tag,'cropped setting',item.geometry()))
         need(q.hint.y()-q.levelTitle.geometry().bottom() in range(1,7), (tag,'setting label gap'))
-    for b in (w.folderPick,w.pick,q.picker,q.primary,q.files,q.add,q.next,q.retry,*w.nav.values(),*q.presets.values()):
+    for b in (w.folderPick,w.pick,q.picker,q.primary,q.files,q.add,q.next,q.saved,*w.nav.values(),*q.presets.values()):
         if b.isVisible() and b.text():
             actual=b.fontMetrics().horizontalAdvance(b.text())
             if not b.icon().isNull():actual+=b.iconSize().width()+8
@@ -275,6 +275,16 @@ if not native:  # a hidden window cannot receive native focus
     QTest.keyClick(w, Qt.Key_Tab)
     need(w.focusWidget().property('keyFocus'), 'keyboard focus is visible')
 w.start_over()
+if not native:
+    w.include.setFocus(Qt.TabFocusReason)
+    QTest.keyClick(w.include, Qt.Key_Space)
+    need(not w.include.isChecked(),'Space toggles focused checkbox')
+    QTest.keyClick(w.include, Qt.Key_Space)
+    with patch.object(studio.QFileDialog,'getExistingDirectory',return_value='') as picker:
+        w.folderPick.setFocus(Qt.TabFocusReason)
+        QTest.keyClick(w.folderPick, Qt.Key_Space)
+        QTest.keyClick(w.folderPick, Qt.Key_Return)
+        need(picker.call_count==2,'Space and Enter activate focused button')
 folder = out/'DCIM'/'100NIKON'
 folder.mkdir(parents=True)
 lookup = {r['name']:r for r in load('benchmarks/08/inputs.csv')}
@@ -352,6 +362,21 @@ settled()
 need(w.size().toTuple()==(624,416) and not w.workspace.isVisible(), 'return geometry')
 need(w.selection()==(1,) and q.thumb.rows==(1,) and '筛选' in q.notice.original, 'scope')
 shot('filtered')
+click(w.nav['verify']);settled()
+need(not w.paths and not w.destChosen, 'independent queue and destination')
+click(w.nav['pack']);settled()
+need(w.selection()==(1,) and w.query.text()=='0002' and w.folder==target and w.destChosen,
+     'restore filter and its own destination after switching tabs')
+if not native:
+    with patch.object(studio.QDialog,'exec',return_value=0) as dialog:
+        q.files.setFocus(Qt.TabFocusReason)
+        QTest.keyClick(q.files,Qt.Key_Space);settled()
+        need(w.expanded and not dialog.called,'Space on Details never zooms')
+        click(w.single);settled()
+        w.image.setFocus(Qt.OtherFocusReason)
+        QTest.keyClick(w.image,Qt.Key_Space)
+        need(dialog.call_count==1,'Space on the photo still zooms')
+        click(w.returnBatch);settled()
 click(q.files)
 w.query.setText('never-a-match')
 click(w.returnBatch)
@@ -374,6 +399,12 @@ if a.process:
     need(not w.askRecycle and not w.recyclePlan, 'recycling must be off by default')
     if a.review:
         menu(q.policy, '整批验证后再确认移至回收站')
+        w.toggle_mark(0);settled()
+        need(not w.askRecycle and not q.policy.isVisible() and '保留原片' in q.assurance.text(),
+             'partial selection revokes the opt-in immediately')
+        w.toggle_mark(0);settled()
+        need(not w.askRecycle and q.policy.isVisible(), 'return to full scope does not revive consent')
+        menu(q.policy, '整批验证后再确认移至回收站')
         need(w.askRecycle and not w.recyclePlan and not w.worker, 'one batch opt-in only')
         shot('opt-in')
     click(q.primary)
@@ -381,7 +412,7 @@ if a.process:
     wait(lambda: 0 < len(w.outputs) < 3)
     shot('running')
     need(not w.recyclePlan and not q.policy.isVisible(), 'no recycle action while archiving')
-    need('验证' in q.stage.original and '跳过 0' not in q.location.original, 'clear progress scope')
+    need('进度' in q.stage.original and '已验证' in q.location.original and '跳过 0' not in q.location.original, 'clear progress scope')
     wait(lambda: w.worker is None)
     need(len(w.proofs)==3 and len(w.outputs)==3 and w.lastReport['xmp_checked']==1, 'published and matched')
     need(q.amount.text()==w.savings.text() and not q.meter.isVisible() and '验证' in q.title.original, 'receipt')
@@ -425,7 +456,7 @@ if a.process:
     click(q.primary)
     settled()
     need(not w.worker and w.action.currentData()=='unpack', 'restore not automatic')
-    menu(q.folder, '取消保存位置')
+    need(not w.destChosen and not q.primary.isEnabled(),'restore requires its own destination')
     restore = out/'Restore'
     restore.mkdir()
     destination(restore)
@@ -453,20 +484,19 @@ if a.process:
     need(not w.askRecycle and not w.recyclePlan,'preference not remembered')
     click(q.primary)
     wait(lambda: w.worker is None)
-    need(q.meter.value()==500 and q.amount.text()=='1 / 2' and '1 张未归档' in q.files.text(), 'partial not 100%')
+    need(not q.meter.isVisible() and q.amount.text()=='1 / 2' and '跳过 1 项' in q.meta.text(), 'partial not 100%')
     need(not w.recyclePlan and not q.policy.isVisible(), 'no recycling on partial receipt')
     shot('partial')
-    need(q.retry.mapTo(w,q.retry.rect().center()).y()==q.notice.mapTo(w,q.notice.rect().center()).y()
-         and q.retry.width()>=q.retry.sizeHint().width() and q.retry.text()=='重试 1 张',
-         'retry next to error; full label')
+    need(q.primary.text()=='重试 1 张' and q.saved.isVisible() and q.saved.text()=='打开文件夹'
+         and q.files.text()=='查看原因', 'retry, not Open Folder, owns the primary action')
     need('同名' in q.notice.original and '0002' in q.notice.original,'inline conflict explanation')
     w.resize(552,388)
     shot('partial-small')
-    need(q.retry.width()>=q.retry.sizeHint().width() and '同名' in q.notice.text(), 'compact error and retry')
-    need(q.primary.mapTo(w,q.primary.rect().topLeft()).y()-q.retry.mapTo(w,q.retry.rect().bottomLeft()).y()>=6,
+    need(q.primary.isEnabled() and '同名' in q.notice.text(), 'compact error and retry')
+    need(q.primary.mapTo(w,q.primary.rect().topLeft()).y()-q.saved.mapTo(w,q.saved.rect().bottomLeft()).y()>=6,
          'retry separated from the main action')
-    need(q.meta.text()==w.pretty_size(w.matchedBytes)+' → '+w.pretty_size(w.packedBytes)
-         and q.stage.text().endswith(w.savings.text()) and q.stage.text()==q.stage.original,
+    need(q.location.text().startswith(w.pretty_size(w.matchedBytes)+' → '+w.pretty_size(w.packedBytes))
+         and q.location.text().endswith(w.savings.text()) and q.location.text()==q.location.original,
          'never elide either measured size or the percentage')
     w.resize(624,416)
     click(q.files)
@@ -476,7 +506,7 @@ if a.process:
     settled()
     previous = w.outputs[0]
     kept = checksum(previous)
-    click(q.retry)
+    click(q.primary)
     settled()
     need(not w.worker and not w.destChosen and w.selection()==(1,) and w.batchReady==1, 'retry scopes misses without writing')
     need('勾选' in q.notice.original and not q.primary.isEnabled(), 'retry cannot start automatically')
@@ -490,5 +520,36 @@ if a.process:
     need(sentinel.read_bytes()==b'keep' and checksum(previous)==kept and len(list(new.rglob('*.JPG')))==1,'preserved earlier batch')
     print('PASS name collision shown before writing; retry only the missing file with new destination and explicit click')
     print('PASS compact 3 NEF + XMP, per-file proof, explicit verify and restore, original bytes/SHA-256/times, next batch, partial receipt and conflict navigation', flush=True)
+
+    # Stop during a real encode. Untouched rows are not failed files, and
+    # resuming must neither replace the first output nor start on its own.
+    click(q.next)
+    w.add(sources);settled()
+    interrupted=out/'Interrupted'
+    interrupted.mkdir()
+    destination(interrupted)
+    if a.review:
+        menu(q.policy, '整批验证后再确认移至回收站')
+    click(q.primary)
+    wait(lambda: w.active==0 and w.phase=='encode')
+    click(q.primary)
+    wait(lambda: w.worker is None)
+    need(w.jobStopped and w.jobUntouched=={1,2} and set(w.outputs)=={0}, 'only active file finished')
+    need(q.primary.text()=='继续 2 张' and '未处理 2 项' in q.meta.text()
+         and not w.recyclePlan and not q.policy.isVisible(), 'stopped batch is not a failure or a recycle offer')
+    shot('stopped')
+    first=w.outputs[0]
+    before=(checksum(first),studio.file_times(first))
+    click(q.primary);settled()
+    need(w.selection()==(1,2) and not w.destChosen and not w.worker, 'resume prepares only untouched rows')
+    destination(interrupted)
+    need(w.batchReady==2 and not w.batchSkipped and not w.askRecycle,'same folder is safe to resume')
+    click(q.primary)
+    wait(lambda: w.worker is None)
+    need(set(w.outputs)=={1,2} and (checksum(first),studio.file_times(first))==before,
+         'resume preserved original result')
+    need(all(w.proofs[i]['source_sha256']==checksum(sources[i]) for i in (1,2)), 'resumed proofs')
+    shot('resumed')
+    print('PASS stop after current file, keep first output and explicitly resume only two untouched files')
 w.close()
 print('PASS')

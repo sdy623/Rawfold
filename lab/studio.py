@@ -7,6 +7,7 @@ else:
     from studio_i18n import tr
 import json, os, sys, tempfile, subprocess, time, struct
 from collections import OrderedDict, Counter
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
@@ -141,6 +142,7 @@ def run_one(p,mode,folder,step=lambda _:None,proof=lambda _:None,expected=None):
 
 class Queue(QThread):
     update=Signal(int,str,str,bool)
+    skippedFile=Signal(int)
     stage=Signal(int,str)
     certified=Signal(int,object)
     def __init__(self,paths,mode,folder,subdirs=None,skip=None,snapshots=None,rows=None):
@@ -173,6 +175,9 @@ class Queue(QThread):
                 if before and before==recycle.try_stamp(p):
                     self.identities[i]=(before,recycle.try_stamp(out))
                 self.update.emit(i,msg+f'   {time.monotonic()-t:.1f} s',str(out),True)
+            except FileExistsError as e:
+                self.skippedFile.emit(i)
+                self.update.emit(i,str(e) or tr('同名文件已存在，已跳过'),'',True)
             except Exception as e:
                 self.update.emit(i,str(e) or tr('失败'),'',True)
 
@@ -233,6 +238,23 @@ def restyle(widget,key,value):
     widget.setProperty(key,value)
     widget.style().unpolish(widget);widget.style().polish(widget)
 
+@dataclass
+class PendingView:
+    query: str
+    source: str | None
+    marked: bool
+    issues: bool
+    unchecked: set
+    folder: Path | None
+    chosen: bool
+    retrying: bool
+    skipped: str
+
+    def scoped(self):
+        return bool(self.query.strip() or self.source is not None or self.marked or
+                    self.issues or self.unchecked or self.retrying)
+
+
 class Studio(QWidget):
     def __init__(self):
         super().__init__()
@@ -275,6 +297,13 @@ class Studio(QWidget):
         self.proofs={};self.active=-1;self.phase='';self.lastReport=None;self.batchSuccess=set();self.missed=0
         self.reset_recycle()
         self.saved={True:[],False:[]}
+        # The RAW and archive queues have separate, explicit scopes. A tab
+        # change must not expand a filtered run or re-use its destination.
+        self.pendingViews={}
+        self.jobStopped=False
+        self.jobSkipped=set()
+        self.jobUntouched=set()
+        self.retrying=False
         self.lastImage=None;self.lastFit=None;self.bytes={}
         self.lastPack='pack';self.processed=0;self.completedMode=''
         self.action=Modes(self);self.action.hide()
@@ -337,7 +366,11 @@ class Studio(QWidget):
         self.action.currentIndexChanged.connect(self.mode_changed)
         self.mode_changed()
         self.listKeys=[]
-        for shortcut,fn in [(QKeySequence.Open,self.choose),('Ctrl+Shift+O',self.choose_folder),('Space',self.enlarge),
+        for preview in (self.image,self.film):
+            zoom=QShortcut(QKeySequence('Space'),preview)
+            zoom.setContext(Qt.WidgetShortcut);zoom.setAutoRepeat(False)
+            zoom.activated.connect(self.enlarge)
+        for shortcut,fn in [(QKeySequence.Open,self.choose),('Ctrl+Shift+O',self.choose_folder),
                             ('Left',lambda:self.step(-1)),('Right',lambda:self.step(1)),
                             ('X',self.toggle_mark),('Ctrl+A',lambda:self.mark_visible(True)),('Ctrl+Shift+A',lambda:self.mark_visible(False)),('G',self.grid_view),('P',self.glass_view),('Delete',self.remove),('Ctrl+L',self.toggle_table),('Ctrl+F',self.find_in_queue),('F',self.focus_view),
                             ('Esc',self.escape_view)]:
@@ -437,6 +470,7 @@ class Studio(QWidget):
         self.focusbtn=btn('',self.focus_view,'expand',tip=tr('专注看图   F'))
         self.focusbtn.setCheckable(True);top.addWidget(self.focusbtn)
         self.image=Glass(self.load_full,self.enlarge)
+        self.image.setFocusPolicy(Qt.StrongFocus)
         self.image.setAlignment(Qt.AlignCenter)
         self.image.setWordWrap(True)
         self.image.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Ignored)
@@ -468,7 +502,7 @@ class Studio(QWidget):
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.setColumnWidth(1,100)
         self.table.setItemDelegateForColumn(0,FileDelegate(self.table))
-        self.table.setItemDelegateForColumn(2,StatusDelegate(self.table))
+        self.table.setItemDelegate(StatusDelegate(self.table))
         self.table.horizontalHeader().setSectionResizeMode(0,QHeaderView.Stretch)
         self.table.currentCellChanged.connect(self.selected)
         self.stack.addWidget(self.table)
@@ -676,7 +710,7 @@ class Studio(QWidget):
         self.batchHeading.hide();bb.insertWidget(0,self.sourceMenu)
         self.details=btn('',self.update_scope,'info',tip=tr('拍摄信息与预览直方图'))
         self.details.setCheckable(True);self.details.setChecked(True)
-        self.queueMenu=btn('•••',self.queue_actions,tip=tr('移出项目、清空队列或重做任务'))
+        self.queueMenu=btn('',self.queue_actions,'more',tip=tr('移出项目、清空队列或重做任务'),side=19)
         self.queueMenu.setFixedSize(35,32)
         for b in (self.follow,self.listbtn,self.gridbtn,self.single,self.details,self.queueMenu):bb.addWidget(b)
         self.single.setToolTip(tr('单张查看   ·   Esc 返回'))
@@ -727,7 +761,7 @@ class Studio(QWidget):
         live.addWidget(self.summary);live.addWidget(self.progress);live.addWidget(self.counter)
         live.addWidget(self.status)
         self.status.setWordWrap(True)
-        self.finishAction=btn(tr(' 打开目录'),self.next_task,'folder','primary',color='#25180e')
+        self.finishAction=btn(tr(' 打开目录'),self.finish_action,'folder','primary',color='#25180e')
         self.finishAction.setFixedHeight(43)
         self.nextBatch=btn(tr('下一批'),self.start_over,'plus','outline')
         self.resume=btn(tr('返回队列'),self.retry,'reset','outline')
@@ -753,7 +787,11 @@ class Studio(QWidget):
     def start_over(self):
         self.clear()
         self.set_dest(None,chosen=False)
-        self.change(self.lastPack)
+        if True not in self.pendingViews:self.change(self.lastPack)
+
+    def finish_action(self):
+        if self.problems:self.prepare_missing()
+        else:self.next_task()
 
     def show_batch(self):
         if not self.expanded:return
@@ -864,11 +902,17 @@ class Studio(QWidget):
         other=len(self.paths)-len(self.jobRows or ())
         self.resume.setText(tr('返回队列') if not other else tr('返回队列 +{0:,}').format(other))
         self.resume.setToolTip(tr('返回全部照片并重新检查，不会自动执行操作。'))
-        self.finishAction.setVisible(finished and bool(self.outputs))
+        partial=finished and bool(self.problems)
+        self.finishAction.setVisible(finished and bool(self.outputs or partial))
         mode=self.action.currentData()
         self.finishAction.setText(tr(' 还原原片…') if mode=='verify' else tr(' 打开还原目录') if mode=='unpack' else
                                   tr(' 打开导出目录') if mode=='preview' else tr(' 打开归档目录'))
         self.finishAction.setIcon(icon('unpack' if mode=='verify' else 'folder','#25180e'))
+        if partial:
+            self.finishAction.setText(self.retry_label())
+            self.finishAction.setIcon(icon('reset','#25180e'))
+        self.finishAction.setAccessibleName(self.finishAction.text().strip())
+        self.finishAction.setToolTip(self.retry_hint() if partial else '')
         self.go.setVisible(not finished)
         self.progress.setVisible(busy)
         self.counter.setVisible(busy)
@@ -889,7 +933,7 @@ class Studio(QWidget):
         self.batchbar.layout().setContentsMargins(10 if narrow else 16,0,10 if narrow else 14,0)
         self.sourceMenu.setMaximumWidth(127 if narrow else 210)
         self.issues.setMaximumWidth(100 if narrow else 150)
-        self.issues.setVisible(bool(self.problems) and not busy)
+        self.issues.setVisible((bool(self.problems) or self.issues.isChecked()) and not busy)
         self.query.setFixedWidth(119 if narrow else 174)
         self.clearbtn.setToolTip(tr('移出整个队列，不删除文件'))
         self.table.setColumnWidth(2,139 if narrow else min(270,int(self.width()*.19)))
@@ -950,8 +994,8 @@ class Studio(QWidget):
             item.setToolTip(tr('{0}   ·   {1:,} 张').format(name, k))
             self.sources.addItem(item)
         self.sources.setFixedHeight(34*min(4,len(self.sourceData))+2)
-        self.sources.setCurrentRow(0);self.sources.blockSignals(False)
-        self.scopeKey=None
+        row=self.sourceData.index(self.scopeKey) if self.scopeKey in self.sourceData else -1
+        self.sources.setCurrentRow(row);self.sources.blockSignals(False)
         if self.paths:self.filter_issues()
         self.refresh_totals();self.update_scope()
 
@@ -1308,11 +1352,27 @@ class Studio(QWidget):
         leaving=current.startswith('pack')
         if leaving!=mode.startswith('pack'):
             self.saved[leaving]=[p for i,p in enumerate(self.paths) if i not in self.recycled]
+            if self.paths and not self.completedMode:
+                self.pendingViews[leaving]=PendingView(self.query.text(),self.scopeKey,self.markedOnly.isChecked(),
+                    self.issues.isChecked(),self.unchecked.copy(),self.folder,self.destChosen,self.retrying,self.skippedInfo)
+            else:self.pendingViews.pop(leaving,None)
             if leaving and self.completedMode.startswith('pack') and self.outputs and not self.saved[False]:
                 self.saved[False]=list(self.outputs.values())
             self.clear(keep_context=True)
+            self.unchecked.clear()
+            self.assign_destination(None,False)
         self.action.setCurrentIndex(self.action.findData(mode))
         if leaving!=mode.startswith('pack') and self.saved[not leaving]:
+            view=self.pendingViews.pop(not leaving,None)
+            if view:
+                self.scopeKey=view.source
+                self.unchecked=view.unchecked
+                self.retrying=view.retrying
+                self.skippedInfo=view.skipped
+                self.assign_destination(view.folder,view.chosen)
+                self.markedOnly.setChecked(view.marked)
+                self.issues.setChecked(view.issues)
+                self.query.setText(view.query)
             self.add(self.saved[not leaving],known_queue=True)
         if not self.paths:self.show_batch()
 
@@ -1364,6 +1424,12 @@ class Studio(QWidget):
         self.recycleNote=''
         self.recycled=set()
 
+    def can_review_originals(self):
+        return (self.fsEnabled and self.action.currentData().startswith('pack')
+                and bool(self.paths) and not self.filtered() and not self.unchecked
+                and not self.waitingCheck and not self.scan and not self.batchSkipped
+                and self.batchReady==len(self.paths) and recycle.supported())
+
     def record_recycle(self,job):
         self.recycled=set(job.moved)
         self.recyclePlan=()
@@ -1392,6 +1458,9 @@ class Studio(QWidget):
 
     def clear_results(self):
         self.reset_recycle()
+        self.retrying=False
+        self.jobStopped=False
+        self.jobSkipped.clear();self.jobUntouched.clear()
         if self.originalOrder is not None:
             if self.table.rowCount():self.table.verticalHeader().restoreState(self.originalOrder)
             self.originalOrder=None
@@ -1403,7 +1472,7 @@ class Studio(QWidget):
         mode=self.action.currentData()
         self.heading.setText(tr('压缩归档') if mode.startswith('pack') else DETAIL[mode][0])
         self.scroll.verticalScrollBar().setValue(0)
-        self.slide.stop();self.progress.setValue(0);self.progress.setToolTip(tr('进度条只统计成功项'))
+        self.slide.stop();self.progress.setValue(0);self.progress.setToolTip(tr('整批处理进度，包括失败和跳过项'))
         restyle(self.progress,'complete',False)
         self.counter.setText(tr('就绪'));self.failures.hide()
         if returning:self.reset_filter(force=True)
@@ -1603,9 +1672,8 @@ class Studio(QWidget):
             self.problems=set(self.jobRows or ())-self.outputs.keys()
         else:self.problems=set(self.badPreview)|set(self.conflicts)
         k=len(self.problems)
-        if not k and self.issues.isChecked():
-            self.issues.setChecked(False);self.filter_issues()
-        self.issues.setVisible(bool(k))
+        # Zero matches is not consent to remove a filter and include everything.
+        self.issues.setVisible(bool(k) or self.issues.isChecked())
         self.issues.setText(tr('显示全部') if self.issues.isChecked() else tr('需注意 {0:,}').format(k))
         self.refresh_totals()
         if self.completedMode:
@@ -1633,6 +1701,8 @@ class Studio(QWidget):
 
     def set_picks(self,rows,on):
         if self.worker or self.scan or self.completedMode:return
+        self.retrying=False
+        self.batchMessage=''
         for i in rows:
             if on:self.unchecked.discard(self.paths[i])
             else:self.unchecked.add(self.paths[i])
@@ -1738,6 +1808,8 @@ class Studio(QWidget):
         size=sum(self.bytes[self.paths[i]] for i in ready)
         xmp=sum(self.xmpCounts.get(i,0) for i in ready)
         self.batchReady,self.batchSkipped,self.batchBytes,self.batchXmp=n,k,size,xmp
+        if self.askRecycle and (self.filtered() or self.unchecked or k):
+            self.askRecycle=False
         # The summary is the input, not a prediction of the successful output.
         self.coverRows=tuple(checked[:3])
         self.inputBytes=sum(self.bytes[self.paths[i]] for i in checked) if k else size
@@ -1782,7 +1854,8 @@ class Studio(QWidget):
         self.destinationError=''
         self.status.setStyleSheet('color:#ffc079' if blocked else '')
         if blocked:
-            self.destinationError=tr('空间不足，请更换目标目录') if self.spaceShort else tr('无法访问目标盘，请重新选择')
+            self.destinationError=(tr('空间不足：')+self.diskLine.text() if self.spaceShort
+                                   else tr('无法访问目标盘，请重新选择'))
             self.status.setText(self.destinationError)
             self.status.show()
         if self.paths and not visible:
@@ -1915,8 +1988,15 @@ class Studio(QWidget):
         if self.folder is None:
             self.destChosen=False;self.samePlace.setChecked(False)
         if not keep_context:
-            self.unchecked.clear();self.roots.clear();self.rel.clear();self.skippedInfo=''
-            self.saved[True]=[];self.saved[False]=[]
+            active=self.action.currentData().startswith('pack')
+            self.pendingViews.pop(active,None)
+            self.saved[active]=[]
+            if not self.pendingViews:
+                self.roots.clear();self.rel.clear()
+                self.saved[not active]=[]
+            self.unchecked.clear()
+            self.assign_destination(None,False)
+        self.skippedInfo=''
         self.paths.clear();self.bytes.clear();self.filteredRows=[];self.noMatches.hide();self.view.show();self.rebuild_sources()
         self.show_shot(Shot())
         self.helpLine.clear()
@@ -1977,7 +2057,11 @@ class Studio(QWidget):
         raw=is_raw(valid[0])
         if raw!=self.action.currentData().startswith('pack'):self.change(self.lastPack if raw else 'verify')
         other=[p for p in valid if is_raw(p)!=raw]
-        if other:self.saved[not raw]=list(dict.fromkeys([*self.saved[not raw],*other]))
+        if other:
+            pending=self.pendingViews.get(not raw)
+            if pending and pending.scoped():
+                pending.unchecked.update(set(other)-set(self.saved[not raw]))
+            self.saved[not raw]=list(dict.fromkeys([*self.saved[not raw],*other]))
         before=len(self.paths)
         self.table.setUpdatesEnabled(False);self.film.setUpdatesEnabled(False)
         for p in valid:
@@ -1997,11 +2081,19 @@ class Studio(QWidget):
             self.film.addItem(tile);self.paint_pick(i)
         self.table.setUpdatesEnabled(True);self.film.setUpdatesEnabled(True)
         if len(self.paths)!=before:
-            self.reset_filter();self.refresh()
+            # Preserve the visible predicate. When a subset has been chosen,
+            # appended files wait for an explicit check, even on a name match.
+            if before:
+                self.askRecycle=False
+                if self.filtered() or self.unchecked or self.retrying:
+                    self.unchecked.update(self.paths[before:])
+                    for row in range(before,len(self.paths)):self.paint_pick(row)
+                    self.batchMessage=tr('新添加的文件尚未勾选，请在明细中确认')
+            self.refresh()
             if not before or len(self.paths)>200 or before==1:
                 self.switch_view(2)
             self.rebuild_sources()
-            if not before:self.select(0)
+            if not before and not self.filtered():self.select(0)
             self.request_thumbs()
         if other:
             self.notify_batch(tr('归档已放入校验队列。') if raw else tr('原片已放入归档队列。'))
@@ -2129,7 +2221,9 @@ class Studio(QWidget):
         if index==3:self.grid.fit()
         for i,b in enumerate((self.single,self.listbtn,self.gridbtn),1):b.setChecked(i==index)
         self.update_scope()
-        if index==1:self.delay.start(1)
+        if index==1:
+            self.delay.start(1)
+            if self.expanded and not self.query.hasFocus():self.image.setFocus(Qt.OtherFocusReason)
         if index==3:self.grid.scrollTo(self.grid.currentIndex())
 
     def toggle_table(self,*args):
@@ -2319,9 +2413,9 @@ class Studio(QWidget):
             c=MINT if passed else AMBER if self.completedMode else DIM
             mark.setPixmap(glyph('tick' if passed else 'target',c,17))
             count.setText(f'{k:,} / {n:,}');count.setStyleSheet('color:'+c)
-        skip=self.worker.skip if self.worker else {}
-        pending=sum(i in skip for i in (self.jobRows or ())[self.processed:])
-        failed=max(0,self.processed-len(self.proofs)-len(skip)+pending)
+        skip=self.jobSkipped
+        pending=sum(i in skip for i in (self.jobRows or ())[self.processed:]) if skip else 0
+        failed=max(0,self.processed-len(self.outputs)-len(skip)+pending)
         parts=[tr('剩余 {0:,} 张').format(n-self.processed-pending)]
         if skip:parts.append(tr('跳过 {0:,} 张').format(len(skip)))
         if failed:parts.append(tr('失败 {0:,} 张').format(failed))
@@ -2350,7 +2444,7 @@ class Studio(QWidget):
         # Preserve immutable row indices for all proof/sidecar lookups. The worker can
         # only visit the checked rows that were visible when the action was invoked.
         self.batchMessage=''
-        requested=self.askRecycle and self.fsEnabled and self.action.currentData().startswith('pack')
+        requested=self.askRecycle and self.can_review_originals()
         self.clear_results()
         self.askRecycle=requested
         self.jobRows=rows
@@ -2371,20 +2465,30 @@ class Studio(QWidget):
         skipped={**self.conflicts,**self.badPreview}
         self.worker=Queue(self.paths,self.action.currentData(),self.folder,self.subdirs,
                           {i:skipped[i] for i in rows if i in skipped},self.sideInfo,rows)
+        self.jobSkipped=set(self.worker.skip)
         self.worker.recycle=bool(self.askRecycle and not self.worker.skip and len(rows)==len(self.paths)
                                  and recycle.supported())
         for i,msg in self.worker.skip.items():
             item=self.table.item(i,2)
             item.setText(msg.replace(tr('已跳过'),tr('将跳过')));item.setForeground(QColor('#ffac83'))
         self.update_coverage()
-        self.summary.setText(tr('正在')+TABS['pack' if self.worker.mode.startswith('pack') else self.worker.mode])
+        self.summary.setText(self.running_title())
         self.follow.setChecked(True)
         if self.worker.mode.startswith('pack'):self.heading.setText(tr('正在归档'))
         self.update_scope()
         self.worker.stage.connect(self.on_stage)
+        self.worker.skippedFile.connect(self.record_skip)
         self.worker.certified.connect(self.on_certified)
         self.worker.update.connect(self.on_update);self.worker.finished.connect(self.done)
         self.worker.start()
+
+    def record_skip(self,i):
+        self.jobSkipped.add(i)
+
+    def running_title(self):
+        mode=self.action.currentData()
+        if mode.startswith('pack'):return tr('正在归档')
+        return {'unpack':tr('正在还原'),'verify':tr('正在校验'),'preview':tr('正在导出')}[mode]
 
     def on_stage(self,i,stage):
         self.phase=stage
@@ -2404,7 +2508,7 @@ class Studio(QWidget):
         self.on_stage(i,'passed')
 
     def on_update(self,i,msg,path,done):
-        item=self.table.item(i,2);item.setText(msg);item.setToolTip(path or msg)
+        item=self.table.item(i,2);item.setText(msg);item.setToolTip(msg+('\n'+path if path else ''))
         item.setForeground(QColor(MINT if path else '#ff9676' if done else AMBER))
         tile=self.film.item(i)
         tile.setData(Qt.UserRole,'ok' if path else 'bad' if done else 'busy')
@@ -2421,7 +2525,7 @@ class Studio(QWidget):
             self.update_coverage()
             self.counter.setText(tr('已处理 {0:,} / {1:,}    ·    成功 {2:,}').format(self.processed, len(self.jobRows), len(self.outputs)))
             if self.worker.mode.startswith('pack'):self.summary.setText(tr('{0} 张逐字节匹配').format(len(self.proofs)))
-            target=round(1000*len(self.outputs)/len(self.jobRows))
+            target=round(1000*self.processed/len(self.jobRows))
             if motion_enabled():
                 self.slide.stop();self.slide.setStartValue(self.progress.value());self.slide.setEndValue(target);self.slide.start()
             else:self.progress.setValue(target)
@@ -2436,6 +2540,9 @@ class Studio(QWidget):
 
     def done(self):
         stopped=self.worker.skipped
+        self.jobStopped=stopped
+        self.jobUntouched=set(self.jobRows[self.processed:])
+        self.jobSkipped.difference_update(self.jobUntouched)
         self.completedMode=self.worker.mode
         if self.askRecycle:
             self.recyclePlan=recycle.complete_batch(self.worker,self.outputs,self.proofs)
@@ -2443,9 +2550,9 @@ class Studio(QWidget):
                 self.recycleNote=tr('原片已保留')
             self.askRecycle=False
         if stopped:
-            for i in self.jobRows:
+            for i in self.jobUntouched:
                 item=self.table.item(i,2)
-                if item.text()==tr('等待处理'):item.setText(tr('未处理'))
+                item.setText(tr('未处理'));item.setToolTip(item.text())
         self.worker.deleteLater();self.worker=None
         for b in self.controls+[self.go]:b.setEnabled(True)
         restyle(self.go,'busy',False)
@@ -2509,8 +2616,18 @@ class Studio(QWidget):
 
     def open_results(self):
         if self.worker or not self.outputs:return
+        self.pendingViews.pop(False,None)
         self.saved[False]=list(self.outputs.values())
         self.change('verify')
+
+    def retry_label(self):
+        n=len(self.problems)
+        noun=tr('张',n) if self.completedMode.startswith('pack') else tr('份',n)
+        if self.jobUntouched==self.problems:return tr('继续 {0:,} {1}').format(n,noun)
+        return tr('重试 {0:,} {1}').format(n,noun)
+
+    def retry_hint(self):
+        return tr('只勾选本批未完成的文件。不会自动开始，也不会覆盖已保存的文件。')
 
     def prepare_missing(self):
         # Never re-enqueue an already published output or widen a filtered run.
@@ -2520,6 +2637,7 @@ class Studio(QWidget):
         self.unchecked={p for i,p in enumerate(self.paths) if i not in missing}
         self.anchorPath=None
         self.clear_results()
+        self.retrying=True
         # A failed volume, an existing destination or prior adjacent opt-in
         # must not become the implicit output of the next write.
         self.assign_destination(None,False)

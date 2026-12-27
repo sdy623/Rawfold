@@ -162,9 +162,11 @@ class TabStrip(QWidget):
         if self.current:
             if self.slide.state()!=QVariantAnimation.Running:self.slot=self.current.geometry()
             if self.preset:
-                p.setBrush(QColor('#464950'))
+                p.setBrush(QColor('#484b52'))
+                p.setPen(QPen(QColor('#a6acb7'),1.1))
                 p.translate(self.slot.topLeft())
-                p.drawPath(capsule(self.slot.width(),self.slot.height()))
+                p.translate(1,1)
+                p.drawPath(capsule(self.slot.width()-2,self.slot.height()-2))
             else:
                 width=self.current.fontMetrics().horizontalAdvance(self.current.text())
                 x=self.slot.x()+(self.slot.width()-width)//2
@@ -251,17 +253,22 @@ class Elide(QLabel):
         self.setMinimumWidth(0)
         self.original=''
         self.setText(txt)
-    def setText(self,value):
+    def setText(self,value,alternatives=()):
         self.original=value
+        self.alternatives=alternatives
         self.setToolTip(value)
-        super().setText(self.fontMetrics().elidedText(value,Qt.ElideMiddle,self.width()))
+        for choice in (value,*alternatives):
+            if self.fontMetrics().horizontalAdvance(choice)<=self.width():
+                super().setText(choice)
+                return
+        super().setText(self.fontMetrics().elidedText(choice,Qt.ElideMiddle,self.width()))
     def changeEvent(self,event):
         super().changeEvent(event)
         if event.type()==QEvent.FontChange and hasattr(self,'original'):
-            self.setText(self.original)
+            self.setText(self.original,self.alternatives)
     def resizeEvent(self,event):
         super().resizeEvent(event)
-        self.setText(self.original)
+        self.setText(self.original,self.alternatives)
 
 class Glass(QLabel):
     """1 source pixel per physical display pixel. No scaling of the archived JPEG."""
@@ -390,26 +397,40 @@ class Scope(QWidget):
             c.setAlpha(175);p.setPen(QPen(c,.8));p.drawPath(path)
         p.end()
 
+def row_background(p,opt):
+    selected=bool(opt.state&QStyle.State_Selected)
+    p.fillRect(opt.rect,QColor('#30343a' if selected else '#1f2023' if opt.state&QStyle.State_MouseOver else '#131416'))
+    p.fillRect(opt.rect.x(),opt.rect.bottom(),opt.rect.width(),1,QColor('#292b2e'))
+    return selected
+
+
 class StatusDelegate(QStyledItemDelegate):
-    def initStyleOption(self,opt,index):
-        super().initStyleOption(opt,index)
-        if opt.rect.width()>=210:return
-        text=opt.text.split('   ',1)[0]
-        if text.startswith(tr('逐字节匹配 · ')):text=tr('匹配  ')+text.partition(' · ')[2]
-        opt.text=(text.replace(tr('无可用机内预览，'),tr('无预览 · '))
+    """One selection stripe per row, not a Windows focus mark on each cell."""
+    def paint(self,p,opt,index):
+        p.save()
+        selected=row_background(p,opt)
+        text=index.data() or ''
+        if index.column()==2 and opt.fontMetrics.horizontalAdvance(text)>opt.rect.width()-18:
+            text=text.split('   ',1)[0]
+            if text.startswith(tr('逐字节匹配 · ')) and opt.fontMetrics.horizontalAdvance(text)>opt.rect.width()-18:
+                text=tr('匹配  ')+text.partition(' · ')[2]
+            text=(text.replace(tr('无可用机内预览，'),tr('无预览 · '))
                       .replace(tr('同名文件已存在，'),tr('同名 · '))
                       .replace(tr('已还原 · 时间与属性一致'),tr('还原与时间一致')))
-        opt.textElideMode=Qt.ElideRight
+        brush=index.data(Qt.ForegroundRole)
+        color=brush.color() if brush else QColor(DIM)
+        p.setPen(QColor(LIGHT) if selected and color==QColor(DIM) else color)
+        p.setFont(opt.font)
+        area=opt.rect.adjusted(10,0,-8,0)
+        p.drawText(area,Qt.AlignLeft|Qt.AlignVCenter,p.fontMetrics().elidedText(text,Qt.ElideRight,area.width()))
+        p.restore()
 
 class FileDelegate(PickDelegate):
     """Compact identification only. Full preview is opt-in."""
     def paint(self,p,opt,index):
         p.save();p.setClipRect(opt.rect);p.setRenderHint(QPainter.SmoothPixmapTransform)
         rect=opt.rect
-        selected=bool(opt.state&QStyle.State_Selected)
-        p.fillRect(rect,QColor('#30343a' if selected else '#1f2023' if opt.state&QStyle.State_MouseOver else '#131416'))
-        p.fillRect(rect.x(),rect.bottom(),rect.width(),1,QColor('#292b2e'))
-        if selected:p.fillRect(rect.x(),rect.y(),3,rect.height(),QColor('#d2d9e3'))
+        if row_background(p,opt):p.fillRect(rect.x(),rect.y(),3,rect.height(),QColor(AMBER))
         self.draw_pick(p,opt,index)
         pad=30 if index.data(Qt.UserRole+5) is not None else 0
         well=QRect(rect.x()+pad+14,rect.center().y()-14,42,29)
@@ -678,6 +699,7 @@ QPushButton#secondary {font-weight:400;}
 QWidget#welcome QPushButton#trial {border-radius:15px;color:#c1c5ce;font-size:14px;}
 QWidget#welcome QPushButton#trial:hover {color:white;background:#2b2d32;}
 QWidget#batch QLabel#batchTitle {color:#f6f7fa;font-size:20px;font-weight:600;}
+QWidget#batch QLabel#batchTitle[warning="true"] {color:#ffc185;}
 QWidget#batch QLabel#batchTitle[filename="true"] {font-size:18px;}
 QWidget#batch QLabel#batchMeta,QWidget#batch QLabel#assurance {color:#c3c6cf;font-size:14px;}
 QLabel#notice {color:#ffbf7c;font-size:14px;}
@@ -707,8 +729,6 @@ QDialog#recycleReview QListWidget::item {padding:5px 6px;}
 QDialog#recycleReview QPushButton#recycle {font-size:16px;font-weight:500;padding:0;}
 QWidget#batch QPushButton#alert {color:#ffbd7d;background:#392b21;padding:3px 12px;font-size:14px;border-radius:18px;}
 QWidget#batch QPushButton#alert:hover {background:#543b26;}
-QWidget#batch QPushButton#retry {color:#ffbb73;font-size:14px;padding:2px 8px;border-radius:16px;}
-QWidget#batch QPushButton#retry:hover {background:#392b21;}
 QPushButton#chooseTarget {font-size:15px;font-weight:500;padding:0;}
 QWidget#batch QPushButton#whereMenu {padding:0;}
 QWidget#batch QPushButton[keyFocus="true"]:focus,QWidget#welcome QPushButton[keyFocus="true"]:focus {border:2px solid #ffd7a8;}
@@ -731,7 +751,7 @@ QWidget#welcome QLabel#intro {font-size:17px;}
 QWidget#welcome QCheckBox,QWidget#welcome QLabel#trust,QWidget#welcome QPushButton#trial,
 QWidget#batch QLabel#batchMeta,QWidget#batch QLabel#assurance,
 QWidget#batch QLabel#notice,QWidget#batch QPushButton#quiet,QWidget#batch QPushButton#append,
-QWidget#batch QPushButton#policy,QWidget#batch QPushButton#alert,QWidget#batch QPushButton#retry,QWidget#options QLabel#helper,
+QWidget#batch QPushButton#policy,QWidget#batch QPushButton#alert,QWidget#options QLabel#helper,
 QWidget#options QLabel#targetPath,QWidget#options QPushButton#level {font-size:16px;}
 QWidget#welcome QPushButton#primary,QPushButton#secondary,QWidget#batch QPushButton#mainAction {font-size:18px;}
 QWidget#options QLabel#setting,QWidget#options QPushButton#chooseTarget,QWidget#tabs QPushButton {font-size:17px;}

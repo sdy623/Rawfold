@@ -18,7 +18,7 @@ from PySide6.QtCore import (QBuffer,QIODevice,QRect,QVariantAnimation,QEasingCur
                             QRectF,QPropertyAnimation)
 from PySide6.QtGui import (QImageReader,QColor,QPainter,QPen,QTransform,
                             QPixmap)
-from PySide6.QtWidgets import QPushButton,QGraphicsOpacityEffect,QComboBox
+from PySide6.QtWidgets import QPushButton,QGraphicsOpacityEffect,QComboBox,QDialog
 
 def motion_enabled():
     if os.environ.get('CR2C_REDUCE_MOTION')=='1': return False
@@ -52,6 +52,13 @@ class Button(QPushButton):
         if self.property('keyFocus')!=keyboard:
             self.setProperty('keyFocus',keyboard)
             self.style().unpolish(self);self.style().polish(self)
+    def keyPressEvent(self,event):
+        if (event.key() in (Qt.Key_Return,Qt.Key_Enter) and not event.modifiers()
+                and not isinstance(self.window(),QDialog)):
+            if not event.isAutoRepeat():self.click()
+            event.accept()
+            return
+        super().keyPressEvent(event)
     def mousePressEvent(self,event):
         if event.button()==Qt.LeftButton and motion_enabled():
             self.tap.stop()
@@ -82,8 +89,10 @@ class Button(QPushButton):
             p.fillRect(0,8,1,h-16,QColor(0,0,0,55))
         if self.hasFocus() and self.property('keyFocus'):
             p.setClipPath(shape)
-            p.setPen(QPen(QColor('#ffe0b9'),4))
-            p.drawPath(shape)
+            p.setPen(QPen(QColor('#ffe0b9' if secondary or role in ('path','recycle') else '#40260d'),2))
+            p.save();p.translate(3,3)
+            p.drawPath(capsule(w-6,h-6,edge))
+            p.restore()
         label=self.text().strip()
         side=0 if self.icon().isNull() else self.iconSize().width()
         width=self.fontMetrics().horizontalAdvance(label)
