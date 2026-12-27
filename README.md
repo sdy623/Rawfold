@@ -8,7 +8,7 @@
 
 Rawfold turns each RAW and its matching XMP sidecars into **one self-contained file**. Browse the camera's full embedded JPEG in digiKam. When you need to edit the photo, restore the original RAW and sidecars with Rawfold. No catalog, external dictionary or cloud service is required.
 
-Before saving an archive, Rawfold restores it in a separate process, compares the RAW byte for byte, checks SHA-256 and verifies the sidecars. The example above uses three [public Nikon files](benchmarks/08/inputs.csv); the 34.37% saving applies only to that batch.
+Before saving an archive, Rawfold restores it in a separate process, compares the RAW byte for byte, checks SHA-256 and verifies the sidecars. The queue above shows a [public Nikon D750 sample](benchmarks/08/inputs.csv). See the [benchmarks](#benchmarks) for measured savings.
 
 > **Treat archives as read-only.** A JPEG editor, metadata writer or sharing site can discard the recovery data while leaving a perfectly viewable picture. Keep a separate backup and a working decoder. Never use the preview alone as proof of recovery.
 
