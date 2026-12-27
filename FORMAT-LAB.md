@@ -1,11 +1,31 @@
-# Rawfold 10 · RARC2 / RARC1 / CR2C
+# Rawfold · RARC2 / RARC1 / CR2C
+
+## Canon CR3 / CRX · development format
+
+These are new **kind 3** packets, not changes to a CR2 mode or to the outer RARC1/2 footer. Only the new decoder restores them. Build 17 archives (including generic CR3) remain readable. Save the matching decoder. See [the paired study](benchmarks/cr3/README.md) for coverage.
+
+| ID | Input | Reversible transform |
+|---:|---|---|
+| 7 | CR3 RAW · Standard | Four signed CRX planes → interleaved 14-bit Bayer → fitted predictor and rANS |
+| 23 | CR3 RAW · High | Same samples → integer neural predictor and binary rANS |
+| 8 | C-RAW · Standard | Quantized coefficients → independent spatial contexts and binary rANS |
+| 9 | C-RAW · High | As above, with cross-plane significance and polarity contexts |
+
+Supported subset: one or two non-overlapping, single-sample CMP1 tracks in a still CR3, co64 offsets, four planes, 14 bits, encoding 0, one or two horizontal tiles. No rounded prediction or per-line QP. All tracks must agree on zero or three decomposition levels. The 50 MP per-track and 55 MP combined limits apply to **coded** size, including masked margins. Unsupported syntax or a failure to regenerate the original entropy stream during encoding leaves the original bytes eligible for the generic fallback. No suitable embedded JPEG means refusal. Do not assume every camera supplies a full-size JPEG.
+
+Immediately after the unchanged JPEG, the little-endian u32 header is **ID, original JPEG offset, removed byte count, last track width, last track height, track count, compressed shell length, directory length**. The zlib shell excludes the JPEG and the holes. The directory is a sorted list of absolute (offset, length) u32 pairs, one per band. A hole covers entropy bytes **except the last byte**, which remains in the shell with its unused bits. QP streams, alignment, BMFF boxes, track headers and all other data stay in the shell. Reconstruct the skeleton first and validate the directory against its parsed CMP1 geometry before decoding. Packet lengths exclude their own four bytes; no trailing payload is allowed.
+
+- Tracks are in file order. With zero levels, one length-prefixed packet per track uses the existing Bayer predictor format. The offset is +8192, never a clamp. The inverse re-emits adaptive Rice codes, escapes and flat runs; both length and final significant bits must agree.
+- With three levels, one length-prefixed packet per band in tile/plane/band order uses the existing bounded binary rANS blocks. LL uses the clamped gradient. The other bands model signed quantized values directly. ID 9 decodes plane 1 first; same-band magnitudes in its centre and four neighbours condition the other planes. No inverse wavelet, demosaic, new quantization or re-rendering. Bit-exact restoration of C-RAW means the bytes **as recorded**, not recovering information the camera discarded.
+
+开发版新增 CR3 专用传感器包，外层、XMP 与 Windows 文件信息不变。7/23 对应 RAW 标准/高压缩；8/9 对应 C-RAW 标准/高压缩。不裁掉暗边，不更改量化，不改写机内 JPEG。编码时逐带重发核对，写入前用独立进程还原整份文件比对。Build 17 无法还原新包，务必保留配套解码器，新版仍兼容旧归档。
 
 ## Canon EOS · 10
 
-No new archive magic. Windows `archive` (High) and `archive-balanced` (Standard) retain the 5D III paths. Other compatible EOS CR2s use the existing dimension-aware SOF3 → mode 2 rANS path with optimized / standard frequencies respectively. Unsupported input still fails closed. CR3 uses the generic wrapper, not sensor recoding. Save the Rawfold decoder with the archives.
+No new archive magic. Windows `archive` (High) and `archive-balanced` (Standard) retain the 5D III paths. Other compatible EOS CR2s use the existing dimension-aware SOF3 → mode 2 rANS path with optimized / standard frequencies respectively. Unsupported input still fails closed. The historical Build 17 and earlier CR3 path used the generic wrapper. Save the Rawfold decoder with the archives.
 
 - 新版保留原模式号、旧版解码和 `pack*` 实验入口。6D Mark II 实测分片标签为 `(0,6384,6384)`：没有前置分片，最后一片即整个传感器宽度。只在两个宽度相等且满足几何约束时接受零个前置分片。保留原标签，不重排为虚构的多片布局。旧版 cal08 会拒绝这种新样本，不能用旧解码器代替本版。
-- CR3 使用预览加剩余字节的 Deflate 或原样保存；两档不改变其编码。无足够大的可用机内 JPEG 就拒绝，绝不从其他表示生成替代预览。扩展名不变；应用名称改为 Rawfold，旧的 CR2C 标识仍用于文件与 CLI。
+- Build 17 及之前的 CR3 使用预览加剩余字节的 Deflate 或原样保存；两档不改变其编码。无足够大的可用机内 JPEG 就拒绝，绝不从其他表示生成替代预览。扩展名不变；应用名称改为 Rawfold，旧的 CR2C 标识仍用于文件与 CLI。
 
 ## Windows 外层与 XMP（08）
 

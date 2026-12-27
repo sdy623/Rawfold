@@ -83,7 +83,13 @@ $rawfold = '.\bin\cr2c-lab.exe'
 
 ![佳能逐机型结果，CR2 和 CR3 分别使用不同刻度](docs/canon-10-zh.svg)
 
-¹ **CR3 目前使用通用封装**，尚无专用传感器重编码。R5 Mark II 和 R8 共 4 张样片缺少合适的机内 JPEG，程序拒绝归档。字节数和节省率只计算成功的文件。新增 34 张与上面的 47 张分开统计。[逐机型结果、速度、内存与拒绝原因](benchmarks/10/BENCHMARK.md) · [离线核对](docs/BUILD.md#offline-checks)
+¹ **上表和 Build 17 的 CR3 使用通用封装**。R5 Mark II 和 R8 共 4 张样片缺少合适的机内 JPEG，程序拒绝归档。字节数和节省率只计算成功的文件。新增 34 张与上面的 47 张分开统计。[逐机型结果、速度、内存与拒绝原因](benchmarks/10/BENCHMARK.md) · [离线核对](docs/BUILD.md#offline-checks)
+
+### CR3 开发版 · 不包含在 Build 17 下载中
+
+新编解码器可逐字节重建相机写出的 RAW 或 C-RAW 码流。仍使用原清单中的 27 张 CR3（EOS R 系列及 EOS 90D），23 张归档成功，同样的 4 张被拒绝。成功的 23 张在高压缩档共节省 **9.41%**（571,508,452 → 517,734,843 字节），Build 17 为 **0.85%**。将 4 张拒绝归档的原片按原大小保留后，整批占用减少 **7.72%**。务必保留配套解码器，Build 17 不能还原新包。
+
+[三轮配对结果、限制与复现](benchmarks/cr3/README.md#中文) · [开发版构建方法](docs/BUILD.md#cr3-development-build)
 
 ## 能还原哪些信息？
 

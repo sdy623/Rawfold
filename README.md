@@ -83,7 +83,13 @@ These are two historical three-round studies: [10 Canon files](benchmarks/08/reg
 
 ![Savings by EOS model, with separate CR2 and CR3 scales](docs/canon-10.svg)
 
-¹ **CR3 uses a general wrapper**, not sensor recoding. Four R5 Mark II and R8 files lacked a suitable embedded JPEG and were rejected. Bytes and percentages cover successful files only. These 34 additional files are not part of the 47 above. [Per-model data, throughput, memory and refusals](benchmarks/10/BENCHMARK.md) · [Check the figures offline](docs/BUILD.md#offline-checks)
+¹ **Build 17 and the table above use generic CR3 storage.** Four R5 Mark II and R8 files lacked a suitable embedded JPEG and were rejected. Bytes and percentages cover successful files only. These 34 additional files are not part of the 47 above. [Per-model data, throughput, memory and refusals](benchmarks/10/BENCHMARK.md) · [Check the figures offline](docs/BUILD.md#offline-checks)
+
+### CR3 development preview · not in Build 17
+
+The new CRX codecs preserve the camera's original RAW or C-RAW bitstream. On the same 27 CR3 inputs (EOS R series and EOS 90D), 23 were archived and the same four were refused. For the 23 files, High saved **9.41%** (571,508,452 → 517,734,843 bytes), compared with **0.85%** in Build 17. With the four refused originals retained, the total storage saving is **7.72%**. Keep the new decoder: Build 17 cannot restore the new packets.
+
+[Three-round results, limitations and reproduction](benchmarks/cr3/README.md) · [Build the development version](docs/BUILD.md#cr3-development-build)
 
 ## What comes back?
 

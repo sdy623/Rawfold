@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 356" role="img" aria-labelledby="title desc">
+  <title id="title">Canon CR3 · storage saved</title>
+  <desc id="desc">23 accepted files. High saves 9.41 percent, Standard 6.43 percent, and Build 17 saves 0.85 percent. None reaches the 20 percent target.</desc>
+  <rect width="840" height="356" rx="16" fill="#191c21"/>
+  <g fill="#f0f2f4" font-family="Segoe UI,Arial,sans-serif" font-size="14">
+    <circle cx="184" cy="28" r="5" fill="#637083"/><text x="197" y="33">Build 17</text>
+    <circle cx="309" cy="28" r="5" fill="#70cfbf"/><text x="322" y="33">Standard</text>
+    <circle cx="434" cy="28" r="5" fill="#ffb258"/><text x="447" y="33">High</text>
+    <path d="M178 52V322" stroke="#434952"/><text x="178" y="343" fill="#aeb6c1" text-anchor="middle">0%</text>
+    <path d="M328 52V322" stroke="#434952"/><text x="328" y="343" fill="#aeb6c1" text-anchor="middle">5%</text>
+    <path d="M478 52V322" stroke="#434952"/><text x="478" y="343" fill="#aeb6c1" text-anchor="middle">10%</text>
+    <path d="M628 52V322" stroke="#434952"/><text x="628" y="343" fill="#aeb6c1" text-anchor="middle">15%</text>
+    <path d="M778 52V322" stroke="#434952" stroke-dasharray="5 4"/><text x="778" y="343" fill="#aeb6c1" text-anchor="middle">20%</text>
+    <g transform="translate(0 58)">
+      <text x="24" y="32" font-size="16" font-weight="600">RAW + C-RAW</text>
+      <text x="24" y="54" fill="#aeb6c1">n = 23</text>
+      <rect x="178" y="2" width="25.60" height="13" rx="3" fill="#637083"/><text x="211.60" y="14">0.85%</text>
+      <rect x="178" y="27" width="192.81" height="13" rx="3" fill="#70cfbf"/><text x="378.81" y="39">6.43%</text>
+      <rect x="178" y="52" width="282.27" height="13" rx="3" fill="#ffb258"/><text x="468.27" y="64">9.41%</text>
+    </g>
+    <g transform="translate(0 150)">
+      <text x="24" y="32" font-size="16" font-weight="600">RAW</text>
+      <text x="24" y="54" fill="#aeb6c1">n = 13</text>
+      <rect x="178" y="2" width="15.68" height="13" rx="3" fill="#637083"/><text x="201.68" y="14">0.52%</text>
+      <rect x="178" y="27" width="205.29" height="13" rx="3" fill="#70cfbf"/><text x="391.29" y="39">6.84%</text>
+      <rect x="178" y="52" width="298.42" height="13" rx="3" fill="#ffb258"/><text x="484.42" y="64">9.95%</text>
+    </g>
+    <g transform="translate(0 242)">
+      <text x="24" y="32" font-size="16" font-weight="600">C-RAW</text>
+      <text x="24" y="54" fill="#aeb6c1">n = 10</text>
+      <rect x="178" y="2" width="50.85" height="13" rx="3" fill="#637083"/><text x="236.85" y="14">1.70%</text>
+      <rect x="178" y="27" width="161.04" height="13" rx="3" fill="#70cfbf"/><text x="347.04" y="39">5.37%</text>
+      <rect x="178" y="52" width="241.17" height="13" rx="3" fill="#ffb258"/><text x="427.17" y="64">8.04%</text>
+    </g>
+  </g>
+</svg>

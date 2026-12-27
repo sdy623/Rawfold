@@ -4,6 +4,21 @@
 
 Target: **Windows x64**, CPython 3.12, Zig 0.13.0, PySide6 Essentials 6.12.1. Run PowerShell from the project root. The desktop app and the CLI share the same C++20 engine.
 
+## CR3 development build
+
+After staging the runtime and Python dependencies as below, build into a **separate** stage. The source desktop checks this stage before the historical raw10 engine. Use the Python entry point: the released Windows packages and their shortcuts still run Build 17.
+
+```powershell
+python -B tools/build.py --stage cr3guided --simd portable
+python -B tools/check.py --exe build/cr3guided/windows/cr2c-lab.exe --mode full
+python -B lab/studio.py --self-test
+python -B lab/studio.py
+```
+
+On suitable hardware, also build with `--simd vnni`. A copy of `build/cr3guided/windows-vnni/cr2c-lab.exe` named `cr2c-vnni.exe` beside the portable engine enables automatic dispatch. The portable engine must remain present. See the [paired CR3 protocol](../benchmarks/cr3/README.md) for fresh measurements.
+
+开发版与已发布的 Build 17 分开构建。完成下文的环境准备后，按上面四条命令启动源码桌面版；不要用旧安装版的快捷方式测试。保留通用版解码器及其所在目录的运行库。
+
 ## Offline checks
 
 These commands need only Python 3.12. They read the checked-in measurements and test the report converter and [preview metadata reader](../benchmarks/16/preview-exif.md). They do **not** download photos or run a new benchmark.
@@ -11,6 +26,7 @@ These commands need only Python 3.12. They read the checked-in measurements and 
 ```powershell
 python -B tools/feedback_test.py
 python -B tools/photo_exif_test.py
+python -B tools/cr3_audit.py
 python -B tools/audit_studio08.py
 python -B tools/canon10.py audit --out benchmarks/10
 python -B tools/release_benchmark.py --step audit --out benchmarks/10/regression
