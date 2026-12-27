@@ -11,7 +11,10 @@ struct WaveJPEG {
     U pitch=0;
     std::vector<int16_t> image;
   };
-  std::array<Tile,2> tiles;
+  // Packet 10 samples a shared 2x2 cell. Packet 11 uses the physical
+  // sample position of each of the four phases (not the RGB channel ID).
+  bool phased;
+  std::array<Tile,8> tiles;
   // Interleaved 5/3 decomposition. Even positions retain low pass samples,
   // odd positions retain details, so all three scales fit in a single plane.
   static void lift(int16_t* p,U n,U d) {
@@ -20,13 +23,16 @@ struct WaveJPEG {
     for(U x=0;x<n;x+=2*d)
       p[x]+=(p[x?x-d:d]+p[x+d]+2)>>2;
   }
-  WaveJPEG(const cr3jpeg::Image& im,const cr3layout::Track& t,int dx,int dy) {
+  WaveJPEG(const cr3jpeg::Image& im,const cr3layout::Track& t,int dx,int dy,bool phases):
+      phased(phases) {
     check(t.levels==3 && t.width && t.height && t.tile_width && t.tile_width<=t.width &&
           t.height==t.tile_height && t.width<=2*t.tile_width && t.width<=16000 && t.height<=12000 &&
           uint64_t(t.width)*t.height<=50000000 && dx>=0 && dy>=0 &&
           int64_t(dx)+im.w<=t.width && int64_t(dy)+im.h<=t.height);
-    for(U k=0;k*t.tile_width<t.width;k++) {
-      Tile& tile=tiles[k];
+    neural::parallel([&](U slot){
+      U k=slot%2,phase=slot/2;
+      if(phase>=(phased?4u:1u) || k*t.tile_width>=t.width)return;
+      Tile& tile=tiles[slot];
       // Horizontal boundaries overlap in v1; include real neighbouring luma
       // where possible, not a wrap or a discontinuity at the tile split.
       const U w=tile.pitch=(std::min(t.tile_width,t.width-k*t.tile_width)/2+39)&~7u;
@@ -37,7 +43,14 @@ struct WaveJPEG {
         const int iy=int(2*y)-dy;
         for(U x=0;x<w;x++) {
           const int ix=int(k*t.tile_width+2*x)-32-dx;
-          a[y*w+x]=(im.at(ix,iy)+im.at(ix+1,iy)+im.at(ix,iy+1)+im.at(ix+1,iy+1)+1)/2;
+          if(!phased) {
+            a[y*w+x]=(im.at(ix,iy)+im.at(ix+1,iy)+im.at(ix,iy+1)+im.at(ix+1,iy+1)+1)/2;
+          } else {
+            // Separable [1 2 1] kernel, in twice-luma units like ID 10.
+            int px=ix+int(phase&1),py=iy+int(phase>>1);
+            auto row=[&](int r){return im.at(px-1,r)+2*im.at(px,r)+im.at(px+1,r);};
+            a[y*w+x]=(row(py-1)+2*row(py)+row(py+1)+4)>>3;
+          }
         }
       }
       for(U d:{1u,2u,4u}) {
@@ -54,7 +67,7 @@ struct WaveJPEG {
         }
         for(U y=0;y<h;y+=d)lift(a.data()+y*w,w,d);
       }
-    }
+    });
   }
 };
 
@@ -67,8 +80,8 @@ struct WaveHint {
   std::vector<Counts> levels,signs;
   WaveHint(const WaveJPEG& image,const cr3layout::Band& band,U w,U h):
     ll(!band.band),levels(64*4*22*6),signs(27*3*4*11) {
-    check(band.band<=9 && band.tile<2 && w && h);
-    auto& tile=image.tiles[band.tile];
+    check(band.band<=9 && band.tile<2 && band.plane<4 && w && h);
+    auto& tile=image.tiles[band.tile+(image.phased?2*band.plane:0)];
     U kind=ll?0:1+(band.band-1)%3;
     step=ll?8:8>>((band.band-1)/3);
     pitch=step*tile.pitch;

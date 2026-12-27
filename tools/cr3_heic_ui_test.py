@@ -83,7 +83,7 @@ class Desktop(unittest.TestCase):
         for data in (fake_prefix(8200,8200),prefix[:-1],prefix+bytes(32)):
             with self.assertRaises(ValueError):studio_heic.decode_heic(data,None)
         jpg=self.root/'test.CR3.RAWARC.JPG'
-        for code,label in ((10,'CR3-JPEG-wavelet'),(24,'CR3-JPEG-NN')):
+        for code,label in ((10,'CR3-JPEG-wavelet'),(11,'CR3-JPEG-phase'),(24,'CR3-JPEG-NN')):
             jpg.write_bytes(packet(b'\xff\xd8\xff\xd9',code))
             self.assertEqual(record.read_record(jpg)['codec'],label)
             self.assertIn(label,studio.feedback.CODECS)

@@ -125,7 +125,8 @@ def read_record(path):
                    6:'RAF Rice',17:'ARW Bayer NN',19:'NEF Bayer NN',20:'NEF Huffman NN',
                    21:'RAF X-Trans NN',22:'RAF IS NN',54:'RAF IS Cal',
                    7:'CR3 CRX rANS',8:'CR3 Wavelet rANS',9:'CR3 Guided rANS',
-                   10:'CR3-JPEG-wavelet',23:'CR3 CRX NN',24:'CR3-JPEG-NN'}.get(code,'Unknown')
+                   10:'CR3-JPEG-wavelet',11:'CR3-JPEG-phase',
+                   23:'CR3 CRX NN',24:'CR3-JPEG-NN'}.get(code,'Unknown')
         return dict(filename=name,kind=kind,codec=codec,record_B=total,source_B=raw,version=magic[4],sidecars=sides,
                     created=c,modified=m,accessed=a,attributes=attrs,offset=pos,prefix_B=prefix,
                     source_sha256=original.hex())

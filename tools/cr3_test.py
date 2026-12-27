@@ -26,6 +26,7 @@ def main():
     parser.add_argument('--craw', action='store_true', help='Exercise the C-RAW wavelet packet')
     parser.add_argument('--heic', action='store_true', help='EOS R8 HEVC tiles and default output names')
     parser.add_argument('--prior', type=Path, help='Earlier CRX binary for a backwards-compatibility test')
+    parser.add_argument('--prior-jpeg', type=Path, help='First JPEG-assisted CRX binary (ID 10/24)')
     parser.add_argument('--decoder', type=Path, help='Optionally restore with a different ISA build')
     args = parser.parse_args()
     old, new = (p.resolve(strict=True) for p in (args.baseline, args.exe))
@@ -97,6 +98,8 @@ def main():
             expected_codec = (('CR3 Guided rANS' if strong else 'CR3 Wavelet rANS') if args.craw
                               else ('CR3 CRX NN' if strong else 'CR3 CRX rANS'))
             if strong and not args.heic and case=='sensor':
+                expected_codec = 'CR3-JPEG-phase' if args.craw else 'CR3-JPEG-NN'
+            if case=='previous_jpeg':
                 expected_codec = 'CR3-JPEG-wavelet' if args.craw else 'CR3-JPEG-NN'
             need(rec['codec'] == expected_codec, rec['codec'])
         need(shooting_info(arc) == shot, (case, shooting_info(arc)))
@@ -147,6 +150,11 @@ def main():
             prior=args.prior.resolve(strict=True)
             results['prior_SHA256']=checksum(prior)
             roundtrip(prior, 'previous_crx', src, True)
+        if args.prior_jpeg:
+            need(args.mode=='archive', 'ID 10 and 24 are High packets')
+            older=args.prior_jpeg.resolve(strict=True)
+            results['prior_jpeg_SHA256']=checksum(older)
+            roundtrip(older, 'previous_jpeg', src, True)
     arc, rec = roundtrip(new, 'sensor', src, True)
     results['checks']['old_refused'] = unpack(arc, 'old_refused', True, old)
 

@@ -14,9 +14,9 @@ using cr3layout::Track;
 using cr3layout::Band;
 using Samples=std::vector<int32_t>;
 using Span=std::pair<U,U>;
-constexpr U Bayer=7, Wavelet=8, Guided=9, WaveJPEGID=10, BayerNN=23, BayerJPEGID=24;
+constexpr U Bayer=7, Wavelet=8, Guided=9, WaveJPEGID=10, PhaseJPEGID=11, BayerNN=23, BayerJPEGID=24;
 inline U baseFormat(U code) {
-  return code==WaveJPEGID ? Guided : code==BayerJPEGID ? BayerNN : code;
+  return code==WaveJPEGID || code==PhaseJPEGID ? Guided : code==BayerJPEGID ? BayerNN : code;
 }
 inline bool packet(U code) {
   U base=baseFormat(code);
@@ -198,7 +198,10 @@ inline ByteVec encode(const ByteVec& b,U offset,U jpeg,bool strong,bool useJPEG=
     } else {
       std::vector<ByteVec> blocks(t.bands.size());
       std::optional<WaveJPEG> wave;
-      if(ref)wave.emplace(ref->image,t,ref->crop.x,ref->crop.y);
+      if(ref) {
+        wave.emplace(ref->image,t,ref->crop.x,ref->crop.y,true);
+        ref.reset();
+      }
       std::vector<ByteVec> alternatives(wave?blocks.size():0);
       wavelet(t,fmt==Guided,[&](U i,U w,U h,const int32_t* guide){
         const auto& s=t.bands[i];
@@ -222,7 +225,7 @@ inline ByteVec encode(const ByteVec& b,U offset,U jpeg,bool strong,bool useJPEG=
         gain+=blocks[i].size()-alternatives[i].size();
       }
       bool selected=gain>flags.size();
-      if(selected){body[0]=WaveJPEGID;add(body,flags);}
+      if(selected){body[0]=PhaseJPEGID;add(body,flags);}
       for(size_t i=0;i<blocks.size();i++)
         part(body,selected && !alternatives[i].empty()?alternatives[i]:blocks[i]);
     }
@@ -291,9 +294,9 @@ inline ByteVec decode(const ByteVec& b,U prefix,U offset,U original) {
       std::vector<Span> blocks;
       std::optional<WaveJPEG> wave;
       size_t flags=p;
-      if(id==WaveJPEGID && &t==&l.tracks.back()) {
+      if((id==WaveJPEGID || id==PhaseJPEGID) && &t==&l.tracks.back()) {
         Reference ref(raw,offset,jpeg,t);
-        wave.emplace(ref.image,t,ref.crop.x,ref.crop.y);
+        wave.emplace(ref.image,t,ref.crop.x,ref.crop.y,id==PhaseJPEGID);
         p+=(t.bands.size()+7)/8;
         check(p<b.size());
       }

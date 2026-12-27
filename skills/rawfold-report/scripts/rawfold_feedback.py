@@ -14,7 +14,7 @@ CODECS = {'CR2','ARW Bayer','ARW2 Block','NEF Bayer','NEF Huffman','RAF X-Trans'
           'RAF Rice','ARW Bayer NN','NEF Bayer NN','NEF Huffman NN','RAF X-Trans NN',
           'RAF IS NN','RAF IS Cal','RAW · Deflate','RAW · Store',
           'CR3 CRX rANS','CR3 CRX NN','CR3 Wavelet rANS','CR3 Guided rANS',
-          'CR3-JPEG-wavelet','CR3-JPEG-NN'}
+          'CR3-JPEG-wavelet','CR3-JPEG-phase','CR3-JPEG-NN'}
 PRESETS = {'pack-refine':'High','pack-balanced':'Standard','pack':'Fast','pack-nn':'NN',
            'pack-max':'Max','pack-swift':'Swift'}
 SHA = re.compile('[0-9a-fA-F]{64}')
