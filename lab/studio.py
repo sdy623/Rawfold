@@ -65,8 +65,11 @@ def engine(bin_dir=None):
         root=BUNDLE/'bin'
     else:
         root=HERE.parent/'build'/('windows' if os.name=='nt' else 'linux')
-        latest=root.parent/'raw10'/root.name
-        if (latest/name).is_file():root=latest
+        for stage in ('cr3guided','raw10'):
+            latest=root.parent/stage/root.name
+            if (latest/name).is_file():
+                root=latest
+                break
         if not (root/name).is_file():return HERE/name,'reference'
     exe=root/name
     try:
@@ -229,7 +232,8 @@ class Studio(QWidget):
         face.setHintingPreference(QFont.PreferVerticalHinting)
         self.setFont(face)
         self.setObjectName('window');self.setStyleSheet(STYLE)
-        self.setWindowTitle('Rawfold')
+        dev = not getattr(sys,'frozen',False) and EXE.parent.parent.name=='cr3guided'
+        self.setWindowTitle('Rawfold · CR3 dev' if dev else 'Rawfold')
         self.setWindowIcon(QIcon(mark()));self.setAcceptDrops(True)
         self.reading=False
         self.normalBatch=QSize(624,416)

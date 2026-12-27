@@ -23,10 +23,13 @@ def main():
     for name in ('exe', 'baseline', 'samples', 'out'):
         parser.add_argument('--'+name, type=Path, required=True)
     parser.add_argument('--mode', choices=('archive-balanced', 'archive'), default='archive-balanced')
+    parser.add_argument('--craw', action='store_true', help='Exercise the C-RAW wavelet packet')
+    parser.add_argument('--decoder', type=Path, help='Optionally restore with a different ISA build')
     args = parser.parse_args()
     old, new = (p.resolve(strict=True) for p in (args.baseline, args.exe))
+    decoder = args.decoder.resolve(strict=True) if args.decoder else new
     need(os.name == 'nt' and checksum(old) != checksum(new), 'Use Build 17 and a new Windows CLI')
-    source = args.samples.resolve(strict=True) / 'RPU4515.CR3'
+    source = args.samples.resolve(strict=True) / ('RPU4543.CR3' if args.craw else 'RPU4515.CR3')
     expected = next(r['sha256'] for r in sources() if r['name'] == source.name)
     need(source.resolve(strict=True) == source and checksum(source) == expected, source)
     initial = file_times(source)
@@ -39,7 +42,7 @@ def main():
     print('Peak scratch budget (bytes):', budget, flush=True)
     copies = {}
     results = dict(sample_SHA256=expected, baseline_SHA256=checksum(old),
-                   candidate_SHA256=checksum(new), mode=args.mode, checks={})
+                   candidate_SHA256=checksum(new), decoder_SHA256=checksum(decoder), mode=args.mode, checks={})
 
     def register(path):
         need(path not in copies and path.is_relative_to(work), path)
@@ -65,7 +68,7 @@ def main():
         need(result.returncode == 0, (command, error, result.stdout))
         return result.stdout.decode(errors='replace').strip()
 
-    def unpack(arc, case, reject=False, exe=new):
+    def unpack(arc, case, reject=False, exe=decoder):
         folder = work/case
         folder.mkdir()
         return run(exe, 'unpack', arc, folder/'isolated.CR3', reject)
@@ -86,7 +89,10 @@ def main():
         need(rec and (rec['kind'] == 3 if sensor else rec['kind'] in (1, 2)), (case, log, rec))
         need('cmp=PASS' in log and 'checked=PASS' in log and 'byte-verified' in log, log)
         if sensor:
-            need(rec['codec'].startswith('CR3 CRX '), rec['codec'])
+            strong = args.mode == 'archive'
+            expected_codec = (('CR3 Guided rANS' if strong else 'CR3 Wavelet rANS') if args.craw
+                              else ('CR3 CRX NN' if strong else 'CR3 CRX rANS'))
+            need(rec['codec'] == expected_codec, rec['codec'])
         need(shooting_info(arc) == shot, (case, shooting_info(arc)))
         with arc.open('rb') as f:
             jpeg = f.read(rec['prefix_B'])

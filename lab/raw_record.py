@@ -67,7 +67,8 @@ def read_record(path):
             codec={1:'ARW Bayer',2:'ARW2 Block',3:'NEF Bayer',4:'NEF Huffman',5:'RAF X-Trans',
                    6:'RAF Rice',17:'ARW Bayer NN',19:'NEF Bayer NN',20:'NEF Huffman NN',
                    21:'RAF X-Trans NN',22:'RAF IS NN',54:'RAF IS Cal',
-                   7:'CR3 CRX rANS',8:'CR3 Wavelet rANS',23:'CR3 CRX NN'}.get(code,'Unknown')
+                   7:'CR3 CRX rANS',8:'CR3 Wavelet rANS',9:'CR3 Guided rANS',
+                   23:'CR3 CRX NN'}.get(code,'Unknown')
         return dict(filename=name,kind=kind,codec=codec,record_B=total,source_B=raw,version=magic[4],sidecars=sides,
                     created=c,modified=m,accessed=a,attributes=attrs,offset=pos,prefix_B=prefix,
                     source_sha256=original.hex())

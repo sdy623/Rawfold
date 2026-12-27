@@ -2,6 +2,8 @@
 
 ## English
 
+**Development build only:** Supported 14-bit Canon CR3 stills use dedicated RAW or C-RAW compression. Keep the matching decoder. Build 17 can display the JPEG, but cannot restore these new packets. The camera's recording mode is preserved: archiving C-RAW cannot recover information discarded in the camera.
+
 **Language:** Open **••• → Language / 语言 → English** or **简体中文**. A fresh installation uses Simplified Chinese on Chinese Windows, English otherwise. Your choice is stored per user. The empty start screen switches immediately. If you have a queue or a report, the change applies on the next launch. Finish your batch and save any reports before closing.
 
 1. **Archive**: drop a RAW folder or use **Add folder**. Check the count and XMP sidecars. Choose **Standard** for speed or **Maximum** for space, then **Choose folder** and **Archive**. The app test-restores each file and compares bytes, SHA-256, timestamps and supported flags before saving. Existing files are not overwritten.
@@ -29,7 +31,7 @@ Windows x64 · GNU GPL v3（GPL-3.0-only），当前为未签名的实验版本�
 1. 打开 Rawfold。直接拖入一张或多张卡的文件夹，或按 **Ctrl+Shift+O** 添加文件夹，默认递归；可在导入前关闭“包含子文件夹”。Ctrl+O 可多选文件。文件夹按当前任务筛选原片或归档，不自动扫描图库。扫描可取消，不改动已排队的照片。手动混合选取的原片和归档在不同队列中。
 2. **默认整批处理**。小窗显示来源、张数、原片大小和配对的 XMP 数量。继续拖入，或点「＋」追加文件夹或文件。在「保存位置」一行点击「选择文件夹」指定目录，不会立即开始。只有明确使用该按钮旁的下拉菜单，才会写在原文件旁。要更改、复制完整路径或撤销，点击已选路径。另存保留文件夹结构，重名的 DCIM 分为 DCIM 和 DCIM (2)。同名文件不覆盖，按卷检查空间。**请勿在处理时拔卡、移动或修改文件。**
 3. **按需打开文件明细**。有同名文件时，概览保留本批总数并显示首个冲突文件名。点「将跳过」查看原因，或换个保存位置。Ctrl+F 搜索路径或名称，点勾选框或按 X 排除文件，Shift 连选，Ctrl+A 全选当前筛选，Ctrl+Shift+A 全部取消。只处理当前筛选中已勾选的照片，包括滚动区外的匹配项。零命中不会运行。「返回概览」收起清单并保留处理范围。清除筛选会重新纳入其他来源仍被勾选的照片。请核对右下角张数。
-4. **高压缩**（默认）优先节省空间，**标准压缩**优先速度。均为无损，始终核对原片。支持的 5D3、其他 EOS CR2、部分 14 位 Sony ARW、Nikon NEF 和 Fujifilm X-Trans RAF 自动选择合适的路径。CR3 仍为通用封装，不保证变小。只含通用格式时不显示无效的压缩级别。无足够大机内 JPEG 时拒绝归档。原片与成品各限 96 MiB。压缩后，在本次队列核对实际产物大小和每张结果。
+4. **高压缩**（默认）优先节省空间，**标准压缩**优先速度。均为无损，始终核对原片。支持的 EOS CR2、部分 14 位 Sony ARW、Nikon NEF 和 Fujifilm X-Trans RAF 自动选择合适的路径。**仅开发版**还支持部分 14 位 Canon CR3 的 RAW、C-RAW 专用压缩，须保留配套解码器，Build 17 不能还原新包。C-RAW 还原到相机写出的文件，不会补回相机已舍弃的信号。只含通用格式时不显示无效的压缩级别。无足够大机内 JPEG 时拒绝归档。原片与成品各限 96 MiB。压缩后，在本次队列核对实际产物大小和每张结果。
 5. **点击“归档 N 张”**。已发现的冲突和无预览文件会跳过，未加载的预览问题也可能在运行时发现。每张先暂存，独立进程还原原片及边车，逐字节和 SHA-256 核对，比较文件时间和四个属性，再复查源和归档，无覆盖移入。单张失败不阻断后续项。“完成本张后停止”先完成本张。进度条只计成功项。查看别的照片可暂离，点“跟随进度”返回。
 6. 结果只统计本次范围。「打开文件夹」打开输出位置，「下一批」清空队列和目标，不删除文件。有遗漏时点「查看原因」定位到未完成项，点错误提示右侧的「重试 N 张」只勾选未完成项，重新选择目标并确认，已成功的项目不会自动再跑。重试前如需整批核验报告，请先导出。点「查看明细」，选中成功项可看「单张凭证」，双击状态也能看。节省率只统计成功项，分母包括随附 XMP。JSON 核验报告不会覆盖已有文件；切换后可从右上角 ••• 菜单导出最近一批，下一批归档完成或退出会清除内存记录。报告不是恢复依赖，也不代表今后归档一直完好。
 7. “校验 N 份归档”把成功项放进校验队列，不会立即开始。**校验**完整解码并核对内置摘要，无需外部原片。**还原**另存为 `.restored.CR2`、`.restored.NEF` 等，带出归档时的 XMP。右上角 ••• → **导出 JPEG 预览**只生成普通 JPEG，不能从它恢复原片。在各任务也可直接拖入归档目录。

@@ -223,7 +223,7 @@ def report(out, rows, rounds):
                 if not cases:
                     continue
                 passed = [g for g in cases if g[0]['status'] == 'PASS']
-                s = dict(series=series, quality=quality, variant=variant, mode=rows[0]['mode'],
+                s = dict(series=series, quality=quality, variant=variant, mode=cases[0][0]['mode'],
                          rounds=rounds, attempted=len(cases), accepted=len(passed),
                          attempted_B=sum(g[0]['orig_B'] for g in cases))
                 if passed:
@@ -252,6 +252,8 @@ def main():
     cli.add_argument('--baseline', type=Path)
     cli.add_argument('--exe', type=Path)
     cli.add_argument('--mode', choices=('archive', 'archive-balanced'), default='archive-balanced')
+    cli.add_argument('--baseline-mode', choices=('archive', 'archive-balanced'),
+                     help='Compare different profiles; default is the same mode as --exe')
     cli.add_argument('--out', type=Path)
     cli.add_argument('--audit', action='store_true', help='Only verify all 27 inputs')
     cli.add_argument('--smoke', action='store_true', help='Diagnostic only: first pair, one round')
@@ -269,7 +271,9 @@ def main():
          and not folder.is_relative_to(out) and ':' not in str(out.relative_to(RUNS)), out)
     exes = dict(baseline=a.baseline.resolve(strict=True), candidate=a.exe.resolve(strict=True))
     hashes = {k: checksum(v) for k, v in exes.items()}
-    need(a.smoke or len(set(hashes.values())) == 2, 'Expected distinct encoders')
+    modes = dict(baseline=a.baseline_mode or a.mode, candidate=a.mode)
+    need(a.smoke or len(set(hashes.values())) == 2 or modes['baseline'] != a.mode,
+         'Expected distinct encoders or profiles')
     for exe in exes.values():
         need(subprocess.check_output([exe, '--archive-version']).strip() == b'RARC2', exe)
     rounds = 1 if a.smoke else 3
@@ -281,7 +285,7 @@ def main():
     print('Peak scratch budget (bytes):', scratch, flush=True)
     env = dict(host=platform.platform(), cpu=platform.processor(), logical=os.cpu_count(),
                python=platform.python_version(), threads=os.getenv('CR2C_THREADS'),
-               encoders=hashes, script=checksum(Path(__file__)), mode=a.mode,
+               encoders=hashes, script=checksum(Path(__file__)), modes=modes,
                references={f: checksum(REF/f) for f in ('inputs.csv','modes.csv','runs.csv','preview.csv')},
                rounds=rounds, smoke=a.smoke, inputs=items)
     marker = out/'environment.json'
@@ -302,7 +306,7 @@ def main():
                     exe = exes[variant]
                     need(checksum(exe) == hashes[variant], exe)
                     key = f'{n}-{i+1:02}-{pos}-{variant}'
-                    row = dict(**item, round=n, position=pos, variant=variant, mode=a.mode)
+                    row = dict(**item, round=n, position=pos, variant=variant, mode=modes[variant])
                     rows.append(trial(out, key, row, folder/name, exe, sizes[name], refs))
         report(out, rows, rounds)
 

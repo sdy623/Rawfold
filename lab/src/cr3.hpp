@@ -11,8 +11,8 @@ using cr3layout::Track;
 using cr3layout::Band;
 using Samples=std::vector<int32_t>;
 using Span=std::pair<U,U>;
-constexpr U Bayer=7, Wavelet=8, BayerNN=23;
-inline bool packet(U code){return code==Bayer || code==Wavelet || code==BayerNN;}
+constexpr U Bayer=7, Wavelet=8, Guided=9, BayerNN=23;
+inline bool packet(U code){return code==Bayer || code==Wavelet || code==Guided || code==BayerNN;}
 
 struct Layout {
   std::vector<Track> tracks;
@@ -40,7 +40,8 @@ struct Layout {
     check(total<=55000000 && holes.size()<=160);
   }
   U format(bool strong) const {
-    return tracks.front().levels ? Wavelet : strong ? BayerNN : Bayer;
+    if(tracks.front().levels)return strong ? Guided : Wavelet;
+    return strong ? BayerNN : Bayer;
   }
 };
 
@@ -114,6 +115,30 @@ inline Span next(const ByteVec& b,size_t& p) {
   return {start,U(p)};
 }
 
+// A guide is another subband from this same track. First process the LL
+// bands and plane 1. Only retain that plane's details across the barrier;
+// all three remaining planes can then proceed independently.
+template<class F> void wavelet(const Track& t,bool guided,F process) {
+  std::vector<Samples> refs(t.bands.size());
+  for(U pass=0;pass<=(guided?1u:0u);pass++) {
+    parallel(t.bands.size(),[&](U i){
+      const auto& s=t.bands[i];
+      bool use=guided && s.band && s.plane!=1;
+      if(use!=pass)return;
+      U w,h;dims(t,s,w,h);
+      const int32_t* guide=nullptr;
+      if(use) {
+        const U stride=1+t.levels*3;
+        const auto& ref=refs[i-s.plane*stride+stride];
+        check(ref.size()==size_t(w)*h);
+        guide=ref.data();
+      }
+      auto a=process(i,w,h,guide);
+      if(guided && s.band && s.plane==1)refs[i]=std::move(a);
+    });
+  }
+}
+
 inline ByteVec encode(const ByteVec& b,U offset,U jpeg,bool strong) {
   Layout l(b,offset,jpeg);
   const U fmt=l.format(strong);
@@ -144,13 +169,13 @@ inline ByteVec encode(const ByteVec& b,U offset,U jpeg,bool strong) {
       } else part(body,canon::encode(a,t.width,t.height,nullptr,true));
     } else {
       std::vector<ByteVec> blocks(t.bands.size());
-      parallel(t.bands.size(),[&](U i){
+      wavelet(t,fmt==Guided,[&](U i,U w,U h,const int32_t* guide){
         const auto& s=t.bands[i];
-        U w,h;dims(t,s,w,h);
         auto a=read(s,w,h,b);
         neural::BlockWriter writer;
-        coefficients(writer,a,w,h,!s.band);writer.flush();
+        coefficients(writer,a,w,h,!s.band,guide);writer.flush();
         blocks[i]=std::move(writer.out);
+        return a;
       });
       for(auto& block:blocks)part(body,block);
     }
@@ -188,7 +213,7 @@ inline ByteVec decode(const ByteVec& b,U jpeg,U offset,U original) {
   Layout l(raw,offset,jpeg);
   check(l.holes==dir && l.removed==removed && l.tracks.size()==count &&
         l.tracks.back().width==width && l.tracks.back().height==height &&
-        l.format(fmt==BayerNN)==fmt);
+        l.format(fmt==BayerNN || fmt==Guided)==fmt);
   for(const auto& t:l.tracks) {
     if(!t.levels) {
       auto [begin,end]=next(b,p);
@@ -202,14 +227,14 @@ inline ByteVec decode(const ByteVec& b,U jpeg,U offset,U original) {
     } else {
       std::vector<Span> blocks;
       for(size_t i=0;i<t.bands.size();i++)blocks.push_back(next(b,p));
-      parallel(t.bands.size(),[&](U i){
+      wavelet(t,fmt==Guided,[&](U i,U w,U h,const int32_t* guide){
         auto& s=t.bands[i];
-        U w,h;dims(t,s,w,h);
         Samples a(w*h);
         neural::BlockReader reader{b,blocks[i].first,blocks[i].second};
-        coefficients(reader,a,w,h,!s.band);
+        coefficients(reader,a,w,h,!s.band,guide);
         reader.validateBlock();check(reader.p==reader.end);
         emit(s,w,h,a,raw,&raw);
+        return a;
       });
     }
   }

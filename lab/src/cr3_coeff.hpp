@@ -26,8 +26,9 @@ inline int side(int v) {return (v>0)-(v<0);}
 // on recent prediction errors. Details are centred on zero, with long quiet
 // patches interspersed with high activity. Code significance, log magnitude,
 // mantissa and polarity separately, adapted to local energy and direction.
-template<class C> void coefficients(C& io,std::vector<int32_t>& a,U w,U h,bool ll) {
-  Counts length[64][22], mantissa[16][22][3], polarity[9][3];
+template<class C> void coefficients(C& io,std::vector<int32_t>& a,U w,U h,bool ll,
+                                    const int32_t* guide=nullptr) {
+  Counts length[64][4][22], mantissa[16][22][3], polarity[27][3][4];
   std::vector<U> last(w+2);
   for(U y=0;y<h;y++) {
     auto row=a.data()+size_t(y)*w;
@@ -38,10 +39,26 @@ template<class C> void coefficients(C& io,std::vector<int32_t>& a,U w,U h,bool l
       if(ll) {
         pred=x && y ? std::clamp(l+t-(row-w)[x-1],std::min(l,t),std::max(l,t)) : (x?l:t);
       }
-      const U scale=energy(2*(left+last[x])+corner+last[x+1]);
+      const U spatial=2*(left+last[x])+corner+last[x+1];
+      U support=0,relative=0,strength=0;
+      int direction=0;
+      if(guide) {
+        // The other phases are displaced by half a sample. A five-point
+        // neighbourhood is more stable than a single collocated coefficient.
+        U i=y*w+x,ref=std::abs(guide[i]);
+        direction=side(guide[i]);
+        support=4*ref;
+        if(x)support+=std::abs(guide[i-1]);
+        if(y)support+=std::abs(guide[i-w]);
+        if(x+1<w)support+=std::abs(guide[i+1]);
+        if(y+1<h)support+=std::abs(guide[i+w]);
+        relative=(2*support>spatial)+(support>2*spatial)+(support>8*spatial);
+        strength=(ref*12>spatial)+(ref*3>spatial)+(ref>spatial);
+      }
+      const U scale=energy(spatial+(support>>1));
       int err=C::kEncodes?row[x]-pred:0;
       U value=U(std::abs(err)),n=0;
-      while(n<21 && length[scale][n].bit(io,value>=(1u<<n)))++n;
+      while(n<21 && length[scale][relative][n].bit(io,value>=(1u<<n)))++n;
       U mag=0;
       if(n) {
         mag=1;
@@ -51,7 +68,8 @@ template<class C> void coefficients(C& io,std::vector<int32_t>& a,U w,U h,bool l
           else b=io.bit(b,2048);
           mag=2*mag+b;
         }
-        U negative=polarity[4+3*side(l)+side(t)][(n>1)+(n>3)].bit(io,err<0);
+        U context=13+9*direction+3*side(l)+side(t);
+        U negative=polarity[context][(n>1)+(n>3)][strength].bit(io,err<0);
         err=negative?-int(mag):int(mag);
       }
       if constexpr(!C::kEncodes) {
