@@ -2,7 +2,7 @@
 <h1 align="center">Rawfold</h1>
 <p align="center"><strong>无损压缩相机 RAW，直接浏览预览，随时还原原片。</strong></p>
 <p align="center"><strong><a href="https://github.com/sdy623/Rawfold/releases/tag/v0.1.0">下载 v0.1.0</a></strong> · Build 18 &nbsp; / &nbsp; Windows x64 &nbsp; / &nbsp; <a href="LICENSE">GPL v3</a></p>
-<p align="center"><a href="README.md">English</a> &nbsp; · &nbsp; <a href="#快速开始">快速开始</a> &nbsp; · &nbsp; <a href="#exif-预览">EXIF 预览</a> &nbsp; · &nbsp; <a href="#实测结果">实测结果</a> &nbsp; · &nbsp; <a href="docs/BUILD.md#中文">从源码构建</a> &nbsp; · &nbsp; <a href="FORMAT-LAB.md">归档格式</a></p>
+<p align="center"><a href="README.md">English</a> &nbsp; · &nbsp; <a href="#快速开始">快速开始</a> &nbsp; · &nbsp; <a href="#exif-预览">EXIF 预览</a> &nbsp; · &nbsp; <a href="#实测结果">实测结果</a> &nbsp; · &nbsp; <a href="#数学证明与独立算法库">数学证明与算法库</a> &nbsp; · &nbsp; <a href="docs/BUILD.md#中文">从源码构建</a> &nbsp; · &nbsp; <a href="FORMAT-LAB.md">归档格式</a></p>
 
 <p align="center"><img src="docs/rawfold-start-17-zh.png" width="49%" alt="拖入原片或文件夹"> <img src="docs/rawfold-queue-17-zh.png" width="49%" alt="标准压缩和高压缩均为无损"></p>
 
@@ -101,6 +101,14 @@ $rawfold = '.\bin\cr2c-lab.exe'
 | 限制 | RAW 和最终归档各不超过 96 MiB，单份 XMP 不超过 16 MiB。需要支持的机内预览。 |
 
 已为部分佳能 CR2、14 位佳能 CR3、14 位索尼 ARW、尼康 NEF 和富士 X-Trans RAF 提供专用编码。其他文件可能走通用封装、体积变大或被拒绝。**大批量归档前，请先测试你实际使用的相机和记录模式。**
+
+## 数学证明与独立算法库
+
+[Rawfold-Proof 独立仓库](https://github.com/sdy623/Rawfold-Proof) · [中文论文 PDF](https://github.com/sdy623/Rawfold-Proof/blob/main/paper/rawfold-proof-zh.pdf) · [English paper](https://github.com/sdy623/Rawfold-Proof/blob/main/paper/rawfold-proof.pdf) · [Lean 4 证明源码](https://github.com/sdy623/Rawfold-Proof/tree/main/Rawfold)
+
+像素相同不代表文件相同：两段扫描数据可能只在末尾填充位上不同。[扫描段还原定理](https://github.com/sdy623/Rawfold-Proof/blob/main/Rawfold/Repack.lean#L189)证明，5D III 模型接受的扫描段都能逐字节还原。证明库还覆盖字节 rANS、C-RAW 分块系数流和 JPEG 辅助 Bayer 修正。这些结论有明确的[适用范围与前提](https://github.com/sdy623/Rawfold-Proof/blob/main/CORRESPONDENCE.md)，不是对完整可执行程序或所有相机格式的证明。Rawfold 保存前仍会逐张独立还原并比对。
+
+**看图器开发者：** [librawfold](https://github.com/sdy623/Rawfold-Proof/tree/main/librawfold) 提供归档、还原和预览的 C 接口，不需要 Qt 或桌面应用。只想识别并保护原归档，可先[读取文件末尾 124 字节](https://github.com/sdy623/Rawfold-Proof/blob/main/librawfold/VIEWERS.md)，无需链接编解码库。仅匹配标记不代表归档已通过校验。
 
 ## 反馈压缩效果
 

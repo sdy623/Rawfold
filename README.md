@@ -2,7 +2,7 @@
 <h1 align="center">Rawfold</h1>
 <p align="center"><strong>Lossless camera RAW archives with full-size previews.</strong></p>
 <p align="center"><strong><a href="https://github.com/sdy623/Rawfold/releases/tag/v0.1.0">Download v0.1.0</a></strong> · Build 18 &nbsp; / &nbsp; Windows x64 &nbsp; / &nbsp; <a href="LICENSE">GPL v3</a></p>
-<p align="center"><a href="README.zh-CN.md">简体中文</a> &nbsp; · &nbsp; <a href="#quick-start">Quick start</a> &nbsp; · &nbsp; <a href="#exif-preview">EXIF preview</a> &nbsp; · &nbsp; <a href="#benchmarks">Benchmarks</a> &nbsp; · &nbsp; <a href="docs/BUILD.md">Build</a> &nbsp; · &nbsp; <a href="FORMAT-LAB.md">Format</a></p>
+<p align="center"><a href="README.zh-CN.md">简体中文</a> &nbsp; · &nbsp; <a href="#quick-start">Quick start</a> &nbsp; · &nbsp; <a href="#exif-preview">EXIF preview</a> &nbsp; · &nbsp; <a href="#benchmarks">Benchmarks</a> &nbsp; · &nbsp; <a href="#mathematical-proofs-and-native-library">Proofs &amp; library</a> &nbsp; · &nbsp; <a href="docs/BUILD.md">Build</a> &nbsp; · &nbsp; <a href="FORMAT-LAB.md">Format</a></p>
 
 <p align="center"><img src="docs/rawfold-start-17-en.png" width="49%" alt="Add a folder or drop a memory card into Rawfold"> <img src="docs/rawfold-queue-17-en.png" width="49%" alt="Choose Standard or Maximum lossless compression"></p>
 
@@ -101,6 +101,14 @@ These are two historical three-round studies: [10 Canon files](benchmarks/08/reg
 | Limits | 96 MiB each for the RAW and final archive; 16 MiB per XMP. Requires a supported embedded preview. |
 
 Dedicated paths cover selected Canon CR2, 14-bit Canon CR3, 14-bit Sony ARW, Nikon NEF and Fujifilm X-Trans RAF layouts. Other inputs may use a generic wrapper, grow in size or be refused. **Test your camera's exact recording mode before a large batch.**
+
+## Mathematical proofs and native library
+
+[Rawfold-Proof](https://github.com/sdy623/Rawfold-Proof) · [Paper (PDF)](https://github.com/sdy623/Rawfold-Proof/blob/main/paper/rawfold-proof.pdf) · [中文论文](https://github.com/sdy623/Rawfold-Proof/blob/main/paper/rawfold-proof-zh.pdf) · [Lean 4 sources](https://github.com/sdy623/Rawfold-Proof/tree/main/Rawfold)
+
+Recovering the same pixels is not enough. Two scans can differ only in their padding bits. The [scan theorem](https://github.com/sdy623/Rawfold-Proof/blob/main/Rawfold/Repack.lean#L189) proves byte-exact recovery for every input accepted by the modeled 5D III scan transcoder. The library also proves inverses for byte rANS, framed C-RAW coefficient streams and JPEG-guided Bayer corrections. [Scope and assumptions](https://github.com/sdy623/Rawfold-Proof/blob/main/CORRESPONDENCE.md) matter: these are not proofs of the entire executable or every camera format. Rawfold still restores and compares each file before saving.
+
+**For viewer developers:** [librawfold](https://github.com/sdy623/Rawfold-Proof/tree/main/librawfold) offers a C API for archive, restore and preview without Qt or the desktop application. For read-only recognition, [inspect the last 124 bytes](https://github.com/sdy623/Rawfold-Proof/blob/main/librawfold/VIEWERS.md) without linking a codec. A footer match is a hint, not verification.
 
 ## Report a poor result
 
