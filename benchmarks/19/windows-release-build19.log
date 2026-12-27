@@ -1,0 +1,35 @@
+Rawfold v0.1.0 Build 19 | Windows x64 release | unsigned | GPL-3.0-only
+Python 3.12.10, PySide6 6.12.1, PyInstaller 6.22.3, WiX 3.14.1.
+
+This is the final three-package build. windows-010-build19.log covers the earlier
+native UI review and a local-only portable candidate; its ZIP is not the release.
+No archive format change. The portable, AVX2 and VNNI engines were compared byte
+for byte with the verified Build 18 ZIP. No new compression benchmark is claimed.
+
+PASS Fresh one-folder and one-file builds: PE x64, ProductVersion 0.1.0,
+     FileVersion 0.1.0.19; 355 matching resources (base_library.zip by member).
+PASS Portable ZIP CRC, extraction, paths and byte comparison of all 356 files.
+PASS Standalone EXE and extracted ZIP: --self-test in English and Simplified
+     Chinese, 4/4 exit code 0. Includes legacy restore, EXIF, new archive,
+     independent verification, recovery and Windows file information checks.
+PASS Per-user MSI upgrade from Build 18, Windows 11 x64, no reboot (exit 0).
+     Same UpgradeCode, new ProductCode. WiX warnings: ICE61 (same-version
+     upgrade), ICE91 (per-user paths), LGHT1101 (private font language).
+     Old product unregistered, new product installed. HKCU Version 0.1.0,
+     Build 19. All 356 installed files matched the tested portable distribution.
+PASS Installed EXE (en) and Start menu shortcut (zh) launched 0.1.0.19 and
+     passed --self-test. No system font installation or original recycling.
+PASS Installed portable decoder verified and restored both examples from the
+     previous distribution: Canon EOS 5D Mark III RPU771.CR2 (legacy CR2C)
+     and Nikon D750 RPU898.NEF (RAWARC). Original bytes, SHA-256 and EXIF
+     matched; the NEF's supported file times and attributes matched its record.
+PASS Release screenshots: native Qt at 150% using the release sources and
+     packaged engines. Two localized three-file jobs with RPU898, RPU1976,
+     RPU2251 and one synthetic XMP per batch; 6/6 independent portable decodes
+     matched bytes, SHA-256, times, attributes and applicable sidecars.
+     Failure/retry screenshots use the separately tested XMP change scenario.
+
+Release bytes and SHA-256 (see SHA256SUMS.txt on the release page):
+Standalone.exe 98308799 aa2da5d789d3406f6e339f8dd81a8be916a7c5682a2f63af3ba06361b0827078
+Setup.msi      83386211 557d6a62e00ac17444164d7a3cdef267128ce381f87600831395f6f1793c2b16
+Portable.zip   94063822 92c72ad8ad882b5ce24f716e73b1b542a70e37d506e4064f765c81498df7dbbd

@@ -1,16 +1,16 @@
 <p align="center"><img src="docs/mark.svg" width="50" alt=""></p>
 <h1 align="center">Rawfold</h1>
 <p align="center"><strong>无损压缩相机 RAW，直接浏览预览，随时还原原片。</strong></p>
-<p align="center"><strong><a href="https://github.com/sdy623/Rawfold/releases/tag/v0.1.0">下载 v0.1.0</a></strong> · Build 18 &nbsp; / &nbsp; Windows x64 &nbsp; / &nbsp; <a href="LICENSE">GPL v3</a></p>
+<p align="center"><strong><a href="https://github.com/sdy623/Rawfold/releases/tag/v0.1.0">下载 v0.1.0</a></strong> · Build 19 &nbsp; / &nbsp; Windows x64 &nbsp; / &nbsp; <a href="LICENSE">GPL v3</a></p>
 <p align="center"><a href="README.md">English</a> &nbsp; · &nbsp; <a href="#快速开始">快速开始</a> &nbsp; · &nbsp; <a href="#exif-预览">EXIF 预览</a> &nbsp; · &nbsp; <a href="#实测结果">实测结果</a> &nbsp; · &nbsp; <a href="#数学证明与独立算法库">数学证明与算法库</a> &nbsp; · &nbsp; <a href="docs/BUILD.md#中文">从源码构建</a> &nbsp; · &nbsp; <a href="FORMAT-LAB.md">归档格式</a></p>
 
-<p align="center"><img src="docs/rawfold-start-17-zh.png" width="49%" alt="拖入原片或文件夹"> <img src="docs/rawfold-queue-17-zh.png" width="49%" alt="标准压缩和高压缩均为无损"></p>
+<p align="center"><img src="docs/rawfold-start-19-zh.png" width="49%" alt="拖入原片或文件夹"> <img src="docs/rawfold-queue-19-zh.png" width="49%" alt="标准压缩和高压缩均为无损"></p>
 
 Rawfold 把每张 RAW 与配套的 XMP 边车压成**一个独立文件**。在 digiKam 中可以直接查看原尺寸机内预览（JPEG 或 HEIC）；要修图时，用 Rawfold 取回完整原片和边车。不依赖图库数据库、外置字典或云端服务。
 
-每张归档保存前，程序都会启动独立进程还原，逐字节比对 RAW、核对 SHA-256，并检查边车。上方 Build 17 截图的队列中是[尼康 D750 公开样片](benchmarks/08/inputs.csv)，不同相机的节省率见[实测结果](#实测结果)。
+保存前，Rawfold 在独立进程中逐张还原，逐字节比对 RAW，核对 SHA-256、支持的 Windows 文件信息和 XMP 边车。
 
-**Build 18 新增佳能 CR3 专用压缩。** 支持部分 14 位 RAW 和 C-RAW，包括 R5 Mark II、R8 的 HDR 样片。[27 张完整归档节省 10.07%](#实测结果)。旧归档不用转换；**Build 17 无法还原新编码的 CR3**，请保留新版解码器。
+**Build 19 切换任务时保留筛选和勾选。** 中途停止或有照片未通过验证时，可以[只继续或重试未完成项](#继续与重试)。归档格式和压缩核心与 Build 18 相同，旧归档无需转换。
 
 > **请把归档当作只读文件。** 修图软件重新保存 JPEG 或 HEIC、写入标签或社交平台转码，都可能破坏恢复数据，而预览依然正常。请保留独立备份和可用解码器。能看到照片，不等于能还原原片。
 
@@ -20,9 +20,9 @@ Rawfold 把每张 RAW 与配套的 XMP 边车压成**一个独立文件**。在 
 
 | 下载 | 大小 | 使用方法 |
 |---|---:|---|
-| [单文件版 EXE](https://github.com/sdy623/Rawfold/releases/download/v0.1.0/Rawfold-0.1.0-build18-Windows-x64-Standalone.exe) | 83.1 MiB | 无需安装，双击运行。启动时在临时目录展开运行环境。 |
-| [安装版 MSI](https://github.com/sdy623/Rawfold/releases/download/v0.1.0/Rawfold-0.1.0-build18-Windows-x64-Setup.msi) | 71.0 MiB | 安装到当前账户，从开始菜单打开 **Rawfold**。 |
-| [便携版 ZIP](https://github.com/sdy623/Rawfold/releases/download/v0.1.0/Rawfold-0.1.0-build18-Windows-x64-Portable.zip) | 79.1 MiB | 完整解压后打开 **Rawfold.exe**，含命令行工具和离线评测。 |
+| [单文件版 EXE](https://github.com/sdy623/Rawfold/releases/download/v0.1.0/Rawfold-0.1.0-build19-Windows-x64-Standalone.exe) | 93.8 MiB | 无需安装，双击运行。启动时在临时目录展开运行环境。 |
+| [安装版 MSI](https://github.com/sdy623/Rawfold/releases/download/v0.1.0/Rawfold-0.1.0-build19-Windows-x64-Setup.msi) | 79.5 MiB | 安装到当前账户，从开始菜单打开 **Rawfold**。 |
+| [便携版 ZIP](https://github.com/sdy623/Rawfold/releases/download/v0.1.0/Rawfold-0.1.0-build19-Windows-x64-Portable.zip) | 89.7 MiB | 完整解压后打开 **Rawfold.exe**，含命令行工具和离线评测。 |
 
 当前为实验版本，尚未签名。[SHA-256 校验清单](https://github.com/sdy623/Rawfold/releases/download/v0.1.0/SHA256SUMS.txt) · [发行说明](https://github.com/sdy623/Rawfold/releases/tag/v0.1.0) · [从源码构建](docs/BUILD.md#中文)
 
@@ -30,13 +30,30 @@ Rawfold 把每张 RAW 与配套的 XMP 边车压成**一个独立文件**。在 
 2. 在「保存位置」选择单独的目标目录。省空间选「高压缩」，重速度选「标准压缩」，两档均无损。
 3. 点击「归档 N 张」。结束后检查未归档的项目。「校验」无需原片；「还原」建议另存到空目录。
 
-默认保留原片。可选的回收站整理模式只在本批全部核验通过后提供，还需要再次确认。只移动 RAW，XMP 不动。[桌面使用指南](lab/STUDIO.md) · [关于 Rawfold（Build 17）](docs/rawfold-about-17-zh.png)
+默认保留原片。可选的回收站整理模式只在本批全部核验通过后提供，还需要再次确认。只移动 RAW，XMP 不动。[桌面使用指南](lab/STUDIO.md) · [关于 Rawfold（Build 19）](docs/rawfold-about-19-zh.png)
+
+### 继续与重试
+
+「整批进度」统计已处理的文件，「已验证」只计算还原核对通过的照片。点击「完成本张后停止」会保留已保存的归档。点击「继续」只勾选尚未处理的照片，确认保存位置后再开始。
+
+<p align="center"><img src="docs/rawfold-progress-19-zh.png" width="49%" alt="正在归档第二张，第一张已验证"> <img src="docs/rawfold-complete-19-zh.png" width="49%" alt="三张全部归档并核验通过，显示节省空间"></p>
+
+<details>
+<summary>如果其中一张失败了呢？</summary>
+
+另一次测试中，第三张照片的 XMP 在排队后发生了变化。Rawfold 保留已验证的两份归档，并指出受影响的文件。先保存好编辑，再点「重试」，核对勾选和目标目录。只有再次点击「归档」才会写入；遇到同名文件会跳过，不会覆盖。
+
+<p align="center"><img src="docs/rawfold-failure-19-zh.png" width="49%" alt="XMP 发生变化，两张已验证、一张失败"> <img src="docs/rawfold-retry-19-zh.png" width="49%" alt="重试只勾选了未完成的一张"></p>
+
+</details>
+
+截图使用[三张尼康公开样片](benchmarks/08/inputs.csv)和一份测试 XMP。图中的 34.37% 仅代表这批文件。各机型压缩率见[实测结果](#实测结果)，安装升级和还原测试见 [Build 19 验证记录](benchmarks/19/windows-release-build19.log)。
 
 ### EXIF 预览
 
 打开「文件明细」，双击照片。直方图下方显示相机、镜头、焦距、光圈、快门和 ISO。照片下方显示的是相机记录的拍摄时间，不是文件创建时间。
 
-![Build 17 直接读取尼康 D750 归档的拍摄信息：35 mm、f/1.8、1/30 秒、ISO 100](docs/rawfold-exif-17-zh.png)
+![Build 19 直接读取尼康 D750 归档的拍摄信息：35 mm、f/1.8、1/30 秒、ISO 100](docs/rawfold-exif-19-zh.png)
 
 图中的[尼康 D750 样片](benchmarks/08/inputs.csv)仅从归档读取，无需原片，也不用重新压缩。有些相机只记录镜头规格，不提供完整型号。缺失的参数显示为「—」。[查看 EXIF 核对记录](benchmarks/16/preview-exif.md)。
 
@@ -56,6 +73,8 @@ $rawfold = '.\bin\cr2c-lab.exe'
 ## 实测结果
 
 ### 佳能 CR3 · Build 18
+
+Build 19 沿用相同的压缩核心。请保留 Build 18 或更新的解码器；Build 17 虽能显示 JPEG 预览，但不能还原这里的专用 CR3 归档。
 
 | 高压缩 | 归档成功 | 原片字节 | 归档字节 | 节省 |
 |---|---:|---:|---:|---:|
@@ -112,7 +131,7 @@ $rawfold = '.\bin\cr2c-lab.exe'
 
 ## 反馈压缩效果
 
-点击「••• → 反馈压缩效果…」[保存本地 Markdown 报告](docs/rawfold-feedback-17-zh.png)。按格式和编码方式汇总字节数，不含文件名、路径、照片或摘要。完整核验 JSON 含私人信息，请勿公开。[反馈指南](CONTRIBUTING.md) · [可选的 Codex 报告技能](skills/rawfold-report/SKILL.md)
+点击「••• → 反馈压缩效果…」[保存本地 Markdown 报告](docs/rawfold-feedback-19-zh.png)。按格式和编码方式汇总字节数，不含文件名、路径、照片或摘要。完整核验 JSON 含私人信息，请勿公开。[反馈指南](CONTRIBUTING.md) · [可选的 Codex 报告技能](skills/rawfold-report/SKILL.md)
 
 ## 开源协议
 
