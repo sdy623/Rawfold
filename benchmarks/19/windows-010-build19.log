@@ -1,0 +1,52 @@
+Rawfold v0.1.0 Build 19 | Windows x64 | GUI revision 8d91d1f | local portable build
+Windows 11 10.0.26300, Python 3.12.10, PySide6 6.12.1, PyInstaller 6.22.3.
+Engine and format unchanged from Build 18. These are usability and recovery checks,
+not new compression benchmarks. Counts below include repeated uses of public fixtures.
+
+P1 regression checks
+PASS Search and selection: the nine-file 5D III queue filtered to PB12 stayed at
+     one checked item after adding RS and switching Verify -> Archive (ten inputs,
+     307496437 bytes). Read-only intake test, not a ten-file compression run.
+PASS selection_test.py --process: append, empty results, card filter and destination
+     survive task changes. Two cards named DCIM; only the selected RPU2512.NEF + XMP
+     on the second card was written, with its own receipt and recovery check.
+     An intermediate test incorrectly expected the empty-results button to be
+     disabled. The final test clicks Details and checks that no work or write occurs.
+PASS compact_test.py --fonts bundled: focused buttons, Return and Space, checkbox,
+     preview-only zoom and visible keyboard focus. No global Space shortcut.
+PASS compact_test.py --native --process --review, Windows Qt platform, DPR 1.5:
+     20 type roles at normal and enlarged sizes, mixed-script glyph runs in one
+     family (400/500/600); conflict text and complete units at 552x388 and 624x416.
+     Full private Rawfold Sans character map, no font installation.
+     Simulated space loss stopped writes. 1,024-item simulated layout also checked
+     at 125%: size and XMP count remained readable; not a throughput measurement.
+     Three NEFs + XMP archived, verified and restored. Collision preserved; only
+     the missing item retried after fresh destination selection and explicit start.
+     Real stop during first encode -> 1 completed, 2 untouched. Resume in the same
+     directory processed only rows 2 and 3. First output digest and times unchanged.
+     Partial selection invalidated review consent. Esc/Return kept files; the OS
+     Recycle Bin call was replaced by a recorder. No real move or deletion tested.
+
+Independent native visual review (Windows Qt, 150%, Build 19 source UI)
+PASS Chinese and English, changed XMP after queue start: rejected the third item,
+     2/3 verified, failed thumbnail matched the detail row. Retry selected only
+     that item, no automatic start. Separate English collision: skipped, not failed.
+     Three final runs, 33 screenshots, 18 independent unpack checks. GUI modules
+     and VNNI engine matched packaging inputs. No simulated progress screenshots.
+PASS Additional QA: 20 generated archives across five processing runs decoded
+     by the packaged VNNI CLI into isolated destinations. Byte equality, SHA-256,
+     creation/modified times, supported attributes and corresponding XMP matched.
+     Per-run manifests and checks retained; verified disposable test files removed.
+
+Package
+PASS language_test (3), photo_exif_test (6), feedback_test (4), cr3_heic_ui_test
+     (4 passed; optional real HEIC case skipped, no live HEIC archive supplied).
+PASS tools/package.py Rawfold19 with existing portable, AVX2 and VNNI engines,
+     both approved examples and offline measurement checks. No new codec benchmark.
+PASS Windows PE ProductVersion 0.1.0, FileVersion 0.1.0.19. Frozen Rawfold.exe
+     --self-test with RAWFOLD_LANG=en and zh both exited 0. Includes legacy CR2C,
+     preview, EXIF, byte comparison, verification, recovery and Windows file fields.
+PASS Rawfold-0.1.0-build19-Windows-x64-Portable.zip: 94061876 bytes; CRC and all
+     356 members matched the tested directory byte for byte.
+     SHA-256 62a998710cb99ec70677a08d17c5a22ec08f2f6958661f2e3454b65e8f76759d
+Scope: no MSI, standalone rebuild, installed-app upgrade, tag or publication.
