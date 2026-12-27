@@ -87,11 +87,11 @@ These are two historical three-round studies: [10 Canon files](benchmarks/08/reg
 
 ### CR3 development preview · not in Build 17
 
-The new CRX codecs preserve the camera's original RAW or C-RAW bitstream. On the same 27 CR3 inputs (EOS R series and EOS 90D), 23 were archived and the same four were refused. For the 23 files, High saved **9.41%** (571,508,452 → 517,734,843 bytes), compared with **0.85%** in Build 17. With the four refused originals retained, the total storage saving is **7.72%**. Keep the new decoder: Build 17 cannot restore the new packets.
+High archived **27/27** EOS R series and 90D CR3s: **696,867,144 → 626,682,374 bytes (10.07% saved)**. On the same 23 JPEG-bearing files as the previous CRX experiment, camera-assisted prediction raised savings from 9.41% to 10.47%. The other four (R5 Mark II and R8) have full-size 10-bit HEVC previews. They now open as `.RAWARC.HEIC` without transcoding. All four previews decoded at full size in digiKam. The 20% target has not been reached.
 
-[Three-round results, limitations and reproduction](benchmarks/cr3/README.md) · [Build the development version](docs/BUILD.md#cr3-development-build)
+Keep the new decoder: Build 17 cannot restore these packets. Let the CLI choose the archive suffix. [Three-round results and reproduction](benchmarks/cr3-jpeg/README.md) · [Build the development version](docs/BUILD.md#cr3-development-build)
 
-## What comes back?
+## What comes back? (Build 17)
 
 | Item | Behavior |
 |---|---|

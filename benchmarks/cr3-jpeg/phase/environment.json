@@ -1,0 +1,323 @@
+{
+  "host": "Windows-11-10.0.26300-SP0",
+  "cpu": "AMD64 Family 26 Model 68 Stepping 0, AuthenticAMD",
+  "logical": 32,
+  "python": "3.12.10",
+  "threads": null,
+  "encoders": {
+    "baseline": "4aa10f42e2f0f8e5ccd1f4c815315228043c3d48d1701d7116f52c260da2478c",
+    "candidate": "bb0dd1b5703d8f27bba342919dfb9096bb2abeca37deed1027b40c524314b69d"
+  },
+  "script": "e4403c378025e8afd1c07a12852d72a2b449379f3979a6e32714ec25545a1a42",
+  "mode": "archive",
+  "references": {
+    "inputs.csv": "274295c3a89123c3400df3dac49aca7eb09c7ade9f5d3d5da23b9fd082e3bc2e",
+    "modes.csv": "5e548caf3071c8b0ce4e8fd32d877a6ab4fb00535ff6b66aea4cdddbfd8ffe20",
+    "runs.csv": "a0e294fc6b2c7d268889143c82f7841c05f895b4846344ff11cf89caa3ed6abe",
+    "preview.csv": "9aff209eae55c719730f46d89d608835c58f1d046e487522bd8f342461a1dbb1",
+    "profiles.csv": "2906a9e6513c863c31280d2505cef5de8eb3eb0b1cb9a850ca6c779d940eaeba",
+    "heic.csv": "79fe6dd0ae289b0997710661a8eae00a384d3bc28d5383b5274f44db1312de69"
+  },
+  "probe_all": false,
+  "rounds": 3,
+  "smoke": null,
+  "inputs": [
+    {
+      "source": "RPU4515.CR3",
+      "camera": "EOS R",
+      "series": "EOS R",
+      "quality": "RAW",
+      "source_sha256": "89bd55532b0cceb5efa360e97827ba35c2076bce0de4675f3a4413a883dac880",
+      "orig_B": 31606200,
+      "created": 134427532890134752,
+      "modified": 134427532890298666,
+      "attributes": 32
+    },
+    {
+      "source": "RPU4543.CR3",
+      "camera": "EOS R",
+      "series": "EOS R",
+      "quality": "CRAW",
+      "source_sha256": "1b3efe0664a28a0decb53e225cbfecdbc0dd27d85abdc4683fc2a4add5129b4d",
+      "orig_B": 16351073,
+      "created": 134427532936608329,
+      "modified": 134427532936648334,
+      "attributes": 32
+    },
+    {
+      "source": "RPU4674.CR3",
+      "camera": "EOS RP",
+      "series": "EOS R",
+      "quality": "RAW",
+      "source_sha256": "dcbd0f6f9929de2e2331b0fd10a9d01e7cfd04c5a5e4038456de1647d714cdf2",
+      "orig_B": 27439993,
+      "created": 134427532994917852,
+      "modified": 134427532995023590,
+      "attributes": 32
+    },
+    {
+      "source": "RPU4672.CR3",
+      "camera": "EOS RP",
+      "series": "EOS R",
+      "quality": "CRAW",
+      "source_sha256": "bd3270610593d37ff8a399908bb9406a4e32f9151d55bf19ac1cf8f10d787b46",
+      "orig_B": 15417811,
+      "created": 134427533042930602,
+      "modified": 134427533042961806,
+      "attributes": 32
+    },
+    {
+      "source": "RPU5051.CR3",
+      "camera": "EOS R3",
+      "series": "EOS R",
+      "quality": "RAW",
+      "source_sha256": "295d46a4d5383895e63126f67000d4352a5bb425ee4d8b16eb6b6c284bdf7994",
+      "orig_B": 32291078,
+      "created": 134427533103058812,
+      "modified": 134427533103172373,
+      "attributes": 32
+    },
+    {
+      "source": "RPU4694.CR3",
+      "camera": "EOS R5",
+      "series": "EOS R",
+      "quality": "RAW",
+      "source_sha256": "21430c36387efe65bd09ac0fcd724bfd959d93dd391ec811a1b741c8663becb5",
+      "orig_B": 40632406,
+      "created": 134427533169747555,
+      "modified": 134427533169951054,
+      "attributes": 32
+    },
+    {
+      "source": "RPU4698.CR3",
+      "camera": "EOS R5",
+      "series": "EOS R",
+      "quality": "CRAW",
+      "source_sha256": "2deae46b816e56ba91ae7a3892ca121290e12d5b22afb11f5b05a3d8f09f759f",
+      "orig_B": 16815190,
+      "created": 134427533216719214,
+      "modified": 134427533216766249,
+      "attributes": 32
+    },
+    {
+      "source": "RPU7881.CR3",
+      "camera": "EOS R5 Mark II",
+      "series": "EOS R",
+      "quality": "RAW",
+      "source_sha256": "d6e6aa3b493ea8936dff0efb0cc17c87471437e7317bce37c8c82ba08b9cab7b",
+      "orig_B": 54439072,
+      "created": 134427533289809953,
+      "modified": 134427533290054897,
+      "attributes": 32
+    },
+    {
+      "source": "RPU7882.CR3",
+      "camera": "EOS R5 Mark II",
+      "series": "EOS R",
+      "quality": "CRAW",
+      "source_sha256": "b3c08a5c7a97299dfd58896a12b939e7b43ec78682761812524825e6e5d087be",
+      "orig_B": 27527840,
+      "created": 134427533346424968,
+      "modified": 134427533346540636,
+      "attributes": 32
+    },
+    {
+      "source": "RPU4662.CR3",
+      "camera": "EOS R6",
+      "series": "EOS R",
+      "quality": "RAW",
+      "source_sha256": "81fab349ae9080fd0172583b7fd5ea36806e95ffa434909d2ccc6527dde34ee6",
+      "orig_B": 22899798,
+      "created": 134427533400860920,
+      "modified": 134427533400932022,
+      "attributes": 32
+    },
+    {
+      "source": "RPU4660.CR3",
+      "camera": "EOS R6",
+      "series": "EOS R",
+      "quality": "CRAW",
+      "source_sha256": "4775df76433b1e5844bc7a42b95d93efc8438c0a4cd9681e120e23fe3e3007e8",
+      "orig_B": 11205206,
+      "created": 134427533401022476,
+      "modified": 134427533401052361,
+      "attributes": 32
+    },
+    {
+      "source": "RPU6402.CR3",
+      "camera": "EOS R6 Mark II",
+      "series": "EOS R",
+      "quality": "RAW",
+      "source_sha256": "1a93f96556aabbc4a7260750ab0a191ec7926bb978fe8428bf3465121da730d6",
+      "orig_B": 29395090,
+      "created": 134427533459263833,
+      "modified": 134427533459364738,
+      "attributes": 32
+    },
+    {
+      "source": "RPU6409.CR3",
+      "camera": "EOS R6 Mark II",
+      "series": "EOS R",
+      "quality": "CRAW",
+      "source_sha256": "409eb724212abde94e18fbd3170abf3264951fab13384c36cbf6fb4f22ea4201",
+      "orig_B": 16469650,
+      "created": 134427533508563832,
+      "modified": 134427533508594244,
+      "attributes": 32
+    },
+    {
+      "source": "RPU8961.CR3",
+      "camera": "EOS R6 Mark III",
+      "series": "EOS R",
+      "quality": "RAW",
+      "source_sha256": "e491e4bb960961b5fa299361bf698310a80cbe7b15d30d8dad3bb21bc5457dab",
+      "orig_B": 34608340,
+      "created": 134427533572190596,
+      "modified": 134427533572338180,
+      "attributes": 32
+    },
+    {
+      "source": "RPU8962.CR3",
+      "camera": "EOS R6 Mark III",
+      "series": "EOS R",
+      "quality": "CRAW",
+      "source_sha256": "1395adbae77aaf0ea344fbe2eb2eb7ff825ccae815177cc499fb65e55eaaa495",
+      "orig_B": 17103572,
+      "created": 134427533619695883,
+      "modified": 134427533619743769,
+      "attributes": 32
+    },
+    {
+      "source": "RPU5633.CR3",
+      "camera": "EOS R7",
+      "series": "EOS R",
+      "quality": "RAW",
+      "source_sha256": "887439cb1a45becd6a5c85fe75ae10e6c520a9f13a8b9ed077c6cf5d7c37700c",
+      "orig_B": 32313690,
+      "created": 134427533679981426,
+      "modified": 134427533680115487,
+      "attributes": 32
+    },
+    {
+      "source": "RPU5634.CR3",
+      "camera": "EOS R7",
+      "series": "EOS R",
+      "quality": "CRAW",
+      "source_sha256": "10a18e3f01ca9cd93408496d3853388ef140830548bfeed4237e40f967eb9d5c",
+      "orig_B": 13509466,
+      "created": 134427533726291709,
+      "modified": 134427533726311719,
+      "attributes": 32
+    },
+    {
+      "source": "RPU6585.CR3",
+      "camera": "EOS R8",
+      "series": "EOS R",
+      "quality": "RAW",
+      "source_sha256": "7d5c6dbb11ff7e6ee58715d90a20f5d801e8b103f4711ff6ea329ceafcef254c",
+      "orig_B": 28784786,
+      "created": 134427533784994141,
+      "modified": 134427533785103856,
+      "attributes": 32
+    },
+    {
+      "source": "RPU6587.CR3",
+      "camera": "EOS R8",
+      "series": "EOS R",
+      "quality": "CRAW",
+      "source_sha256": "df33cf394573645ce03dea1b2e9f0b5cc2b7734e9e3391ee7114151414cf2812",
+      "orig_B": 14606994,
+      "created": 134427533834113218,
+      "modified": 134427533834148342,
+      "attributes": 32
+    },
+    {
+      "source": "RPU8185.CR3",
+      "camera": "EOS R10",
+      "series": "EOS R",
+      "quality": "RAW",
+      "source_sha256": "2dc0bbdf04c93ca62c914604f644c735286037912d6fba609d0cb78d00acd097",
+      "orig_B": 34663258,
+      "created": 134427533896990298,
+      "modified": 134427533897130340,
+      "attributes": 32
+    },
+    {
+      "source": "RPU6648.CR3",
+      "camera": "EOS R50",
+      "series": "EOS R",
+      "quality": "RAW",
+      "source_sha256": "cbc0666f27d37007203df53f3668c30d3980aab93c3e33e7bff41c72b77414e9",
+      "orig_B": 31849836,
+      "created": 134427533959474472,
+      "modified": 134427533959616987,
+      "attributes": 32
+    },
+    {
+      "source": "RPU6646.CR3",
+      "camera": "EOS R50",
+      "series": "EOS R",
+      "quality": "CRAW",
+      "source_sha256": "b79af9ffa184dd740e8af7a9f451f7150053d7e456b3435ca2e43bbbf5f65026",
+      "orig_B": 19117932,
+      "created": 134427534011968626,
+      "modified": 134427534012033768,
+      "attributes": 32
+    },
+    {
+      "source": "RPU8403.CR3",
+      "camera": "EOS R50 V",
+      "series": "EOS R",
+      "quality": "RAW",
+      "source_sha256": "955ff98710505498ce7f98cbcc5875793ef2d6941b3b5692ed3baf2817ee7c9f",
+      "orig_B": 29026726,
+      "created": 134427534070892123,
+      "modified": 134427534071041827,
+      "attributes": 32
+    },
+    {
+      "source": "RPU7896.CR3",
+      "camera": "EOS R100",
+      "series": "EOS R",
+      "quality": "RAW",
+      "source_sha256": "6d83217d58a5e6d2dabcf470430e91a16676b60531c025b81fa7453fc74b0521",
+      "orig_B": 28173253,
+      "created": 134427534128177753,
+      "modified": 134427534128293375,
+      "attributes": 32
+    },
+    {
+      "source": "RPU7897.CR3",
+      "camera": "EOS R100",
+      "series": "EOS R",
+      "quality": "CRAW",
+      "source_sha256": "0b66842b2fe00329ebc05fe8ab9357ddbbe1a0a2d2e69a2893102de7fdf5c942",
+      "orig_B": 15714631,
+      "created": 134427534176515203,
+      "modified": 134427534176560596,
+      "attributes": 32
+    },
+    {
+      "source": "RPU4649.CR3",
+      "camera": "EOS 90D",
+      "series": "DSLR",
+      "quality": "RAW",
+      "source_sha256": "e47981d90142291a2bd7ba5a3dea51a25fff72ad3dad83dd2d2698f3ef5f59a8",
+      "orig_B": 35391595,
+      "created": 134427534666428232,
+      "modified": 134427534666580377,
+      "attributes": 32
+    },
+    {
+      "source": "RPU4650.CR3",
+      "camera": "EOS 90D",
+      "series": "DSLR",
+      "quality": "CRAW",
+      "source_sha256": "c8c918b2d1a53e64d7d5009ebac89a920dbba5f766c2f396bb4ec95312b21034",
+      "orig_B": 19512658,
+      "created": 134427534715971850,
+      "modified": 134427534716023233,
+      "attributes": 32
+    }
+  ]
+}
