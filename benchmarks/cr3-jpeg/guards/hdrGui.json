@@ -1,0 +1,55 @@
+{
+  "sample_SHA256": "7d5c6dbb11ff7e6ee58715d90a20f5d801e8b103f4711ff6ea329ceafcef254c",
+  "baseline_SHA256": "89d51930808d22d07fd20e3a058e5f4240de7514fa8c0592f3b583a924fb2cb3",
+  "candidate_SHA256": "2c0eb2600c3b8ac6834987c4b5b3dcc4b5c7ac5fdb2e7b9c9f3b333327fa44c0",
+  "decoder_SHA256": "25d1105d483831e3661adb3bcc6231f6bb01769b2393ed8a08ff66d2136a2251",
+  "mode": "archive",
+  "checks": {
+    "sensor": {
+      "codec": "CR3 CRX NN",
+      "files": [
+        {
+          "name": "input.CR3",
+          "sha256": "7d5c6dbb11ff7e6ee58715d90a20f5d801e8b103f4711ff6ea329ceafcef254c",
+          "created": 134428148303940044,
+          "modified": 132223536000000002,
+          "attributes": 32
+        },
+        {
+          "name": "input.xmp",
+          "sha256": "e6cd841c15e025f7b2f35a9d8a27587e6559472d0d9148a88daa6d310380fa93",
+          "created": 134428148305371029,
+          "modified": 132223536000000003,
+          "attributes": 8194
+        },
+        {
+          "name": "input.CR3.xmp",
+          "sha256": "9fb5bc2a5988001740dedbc2e6d568cc27be0bccd8a7c196d25dfbbe665c8a33",
+          "created": 134428148305431290,
+          "modified": 132223536000000004,
+          "attributes": 32
+        }
+      ],
+      "cmp": "PASS",
+      "prefix_sha256": "9170c4cb647e2058afbe95c99198d8c4da27e8d4b1fc7fb5603209ae16f65bb0",
+      "archive_B": 25596875
+    },
+    "old_refused": "Error: Malformed or damaged data",
+    "directory_refused": "Error: Malformed or damaged data",
+    "preview_suffix": "Error: HEIC preview: use .HEIC output",
+    "embedded-heic_suffix": "Error: HEIC preview: use .HEIC output",
+    "no_downgrade": "Error: Unsupported or damaged Canon HDR preview",
+    "metadata_refused": "Error: HEIC metadata or preview track mismatch"
+  },
+  "exif": {
+    "camera": "Canon EOS R8",
+    "lens": "EF24-105mm f/4L IS II USM",
+    "focal": "42 mm",
+    "aperture": "f/16",
+    "shutter": "1/100 s",
+    "iso": "200",
+    "captured": "2023-05-20 15:48:57"
+  },
+  "gui": "PASS",
+  "verified_temporary_B": 178261146
+}

@@ -4,6 +4,7 @@
 // skip Canon's outer length words so the CR3 sample stays contiguous.
 #include "cr3_layout.hpp"
 #include <optional>
+#include <stdexcept>
 
 namespace cr3preview {
 using Bytes=std::span<const uint8_t>;
@@ -198,10 +199,12 @@ inline std::optional<Frame> extract(Bytes file) {
     Box entry;
     stsd=stsd.subspan(8);
     if(!next(stsd,entry) || !stsd.empty())return {};
-    if(entry.type!="CRAW" || entry.data.size()<82 || be16(entry.data,78)!=4)continue;
-    if(result)return {};
+    if(entry.type!="CRAW" || entry.data.size()<80 || be16(entry.data,78)!=4)continue;
+    // A known HDR primary track must never fall through to the JPEG scan.
+    // A smaller JPEG could be present, but it would not be the same preview.
+    if(result || entry.data.size()<82)throw std::runtime_error("Ambiguous Canon HDR preview");
     result=detail::wrap(file,entry.data,stbl,mdat);
-    if(!result)return {};
+    if(!result)throw std::runtime_error("Unsupported or damaged Canon HDR preview");
   }
   return result;
 }

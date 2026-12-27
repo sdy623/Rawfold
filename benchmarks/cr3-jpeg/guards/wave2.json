@@ -1,0 +1,154 @@
+{
+  "sample_SHA256": "1b3efe0664a28a0decb53e225cbfecdbc0dd27d85abdc4683fc2a4add5129b4d",
+  "baseline_SHA256": "89d51930808d22d07fd20e3a058e5f4240de7514fa8c0592f3b583a924fb2cb3",
+  "candidate_SHA256": "bb0dd1b5703d8f27bba342919dfb9096bb2abeca37deed1027b40c524314b69d",
+  "decoder_SHA256": "725b7ee36b5ce449d935ea294f27ffd44995e4bfaa7982cc64671fe385036c05",
+  "mode": "archive",
+  "checks": {
+    "legacy": {
+      "codec": "RAW \u00b7 Deflate",
+      "files": [
+        {
+          "name": "input.CR3",
+          "sha256": "1b3efe0664a28a0decb53e225cbfecdbc0dd27d85abdc4683fc2a4add5129b4d",
+          "created": 134428143062293254,
+          "modified": 132223536000000002,
+          "attributes": 32
+        },
+        {
+          "name": "input.xmp",
+          "sha256": "e6cd841c15e025f7b2f35a9d8a27587e6559472d0d9148a88daa6d310380fa93",
+          "created": 134428143079181423,
+          "modified": 132223536000000003,
+          "attributes": 8194
+        },
+        {
+          "name": "input.CR3.xmp",
+          "sha256": "9fb5bc2a5988001740dedbc2e6d568cc27be0bccd8a7c196d25dfbbe665c8a33",
+          "created": 134428143082680142,
+          "modified": 132223536000000004,
+          "attributes": 32
+        }
+      ],
+      "cmp": "PASS",
+      "prefix_sha256": "b5a792ff5ca6fab9883f2ca75a55a42be007159620750eea80580995dd791ba5",
+      "archive_B": 16122336
+    },
+    "previous_crx": {
+      "codec": "CR3 Guided rANS",
+      "files": [
+        {
+          "name": "input.CR3",
+          "sha256": "1b3efe0664a28a0decb53e225cbfecdbc0dd27d85abdc4683fc2a4add5129b4d",
+          "created": 134428143062293254,
+          "modified": 132223536000000002,
+          "attributes": 32
+        },
+        {
+          "name": "input.xmp",
+          "sha256": "e6cd841c15e025f7b2f35a9d8a27587e6559472d0d9148a88daa6d310380fa93",
+          "created": 134428143079181423,
+          "modified": 132223536000000003,
+          "attributes": 8194
+        },
+        {
+          "name": "input.CR3.xmp",
+          "sha256": "9fb5bc2a5988001740dedbc2e6d568cc27be0bccd8a7c196d25dfbbe665c8a33",
+          "created": 134428143082680142,
+          "modified": 132223536000000004,
+          "attributes": 32
+        }
+      ],
+      "cmp": "PASS",
+      "prefix_sha256": "b5a792ff5ca6fab9883f2ca75a55a42be007159620750eea80580995dd791ba5",
+      "archive_B": 15143529
+    },
+    "previous_jpeg": {
+      "codec": "CR3-JPEG-wavelet",
+      "files": [
+        {
+          "name": "input.CR3",
+          "sha256": "1b3efe0664a28a0decb53e225cbfecdbc0dd27d85abdc4683fc2a4add5129b4d",
+          "created": 134428143062293254,
+          "modified": 132223536000000002,
+          "attributes": 32
+        },
+        {
+          "name": "input.xmp",
+          "sha256": "e6cd841c15e025f7b2f35a9d8a27587e6559472d0d9148a88daa6d310380fa93",
+          "created": 134428143079181423,
+          "modified": 132223536000000003,
+          "attributes": 8194
+        },
+        {
+          "name": "input.CR3.xmp",
+          "sha256": "9fb5bc2a5988001740dedbc2e6d568cc27be0bccd8a7c196d25dfbbe665c8a33",
+          "created": 134428143082680142,
+          "modified": 132223536000000004,
+          "attributes": 32
+        }
+      ],
+      "cmp": "PASS",
+      "prefix_sha256": "b5a792ff5ca6fab9883f2ca75a55a42be007159620750eea80580995dd791ba5",
+      "archive_B": 15020559
+    },
+    "sensor": {
+      "codec": "CR3-JPEG-phase",
+      "files": [
+        {
+          "name": "input.CR3",
+          "sha256": "1b3efe0664a28a0decb53e225cbfecdbc0dd27d85abdc4683fc2a4add5129b4d",
+          "created": 134428143062293254,
+          "modified": 132223536000000002,
+          "attributes": 32
+        },
+        {
+          "name": "input.xmp",
+          "sha256": "e6cd841c15e025f7b2f35a9d8a27587e6559472d0d9148a88daa6d310380fa93",
+          "created": 134428143079181423,
+          "modified": 132223536000000003,
+          "attributes": 8194
+        },
+        {
+          "name": "input.CR3.xmp",
+          "sha256": "9fb5bc2a5988001740dedbc2e6d568cc27be0bccd8a7c196d25dfbbe665c8a33",
+          "created": 134428143082680142,
+          "modified": 132223536000000004,
+          "attributes": 32
+        }
+      ],
+      "cmp": "PASS",
+      "prefix_sha256": "b5a792ff5ca6fab9883f2ca75a55a42be007159620750eea80580995dd791ba5",
+      "archive_B": 15000197
+    },
+    "old_refused": "Error: Unrecognized raw layout",
+    "directory_refused": "Error: Malformed or damaged data",
+    "fallback": {
+      "codec": "RAW \u00b7 Deflate",
+      "files": [
+        {
+          "name": "unsupported.CR3",
+          "sha256": "69f2c3fa9e6249ffa94d949827aa4110e0e8bfbb9e21326840122bef1b4ba1ca",
+          "created": 134428143285374296,
+          "modified": 132223536000000022,
+          "attributes": 32
+        }
+      ],
+      "cmp": "PASS",
+      "prefix_sha256": "b5a792ff5ca6fab9883f2ca75a55a42be007159620750eea80580995dd791ba5",
+      "archive_B": 16122078
+    }
+  },
+  "exif": {
+    "camera": "Canon EOS R",
+    "lens": "RF85mm F2 MACRO IS STM",
+    "focal": "85 mm",
+    "aperture": "f/11",
+    "shutter": "1/6 s",
+    "iso": "100",
+    "captured": "2021-05-10 16:02:58"
+  },
+  "prior_SHA256": "4aa10f42e2f0f8e5ccd1f4c815315228043c3d48d1701d7116f52c260da2478c",
+  "prior_jpeg_SHA256": "0f194ff84dcf24759a2d0bcba208b160dcb7faa9f4f1f9c37c6be02491787f57",
+  "verified_temporary_B": 206881587
+}

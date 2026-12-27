@@ -8,17 +8,31 @@ These are new **kind 3** packets, not changes to a CR2 mode or to the outer RARC
 |---:|---|---|
 | 7 | CR3 RAW · Standard | Four signed CRX planes → interleaved 14-bit Bayer → fitted predictor and rANS |
 | 23 | CR3 RAW · High | Same samples → integer neural predictor and binary rANS |
+| 24 | CR3 RAW · High + JPEG | Adaptive per-phase luminance detail removal, followed by ID 23 |
 | 8 | C-RAW · Standard | Quantized coefficients → independent spatial contexts and binary rANS |
 | 9 | C-RAW · High | As above, with cross-plane significance and polarity contexts |
+| 10 | C-RAW · first JPEG experiment | ID 9 with an optional shared luma wavelet guide per band (decode only) |
+| 11 | C-RAW · High + JPEG | As ID 10, but the guide is centred separately on each of the four sensor phases |
 
-Supported subset: one or two non-overlapping, single-sample CMP1 tracks in a still CR3, co64 offsets, four planes, 14 bits, encoding 0, one or two horizontal tiles. No rounded prediction or per-line QP. All tracks must agree on zero or three decomposition levels. The 50 MP per-track and 55 MP combined limits apply to **coded** size, including masked margins. Unsupported syntax or a failure to regenerate the original entropy stream during encoding leaves the original bytes eligible for the generic fallback. No suitable embedded JPEG means refusal. Do not assume every camera supplies a full-size JPEG.
+Supported subset: one or two non-overlapping, single-sample CMP1 tracks in a still CR3, co64 offsets, four planes, 14 bits, encoding 0, one or two horizontal tiles. No rounded prediction or per-line QP. All tracks must agree on zero or three decomposition levels. The 50 MP per-track and 55 MP combined limits apply to **coded** size, including masked margins. Unsupported CRX syntax or failure to regenerate every entropy stream leaves JPEG inputs eligible for generic storage. The HDR path requires a supported primary track and a reversible CRX packet. Unknown HDR grid/codec combinations are not an invitation to select a thumbnail.
 
-Immediately after the unchanged JPEG, the little-endian u32 header is **ID, original JPEG offset, removed byte count, last track width, last track height, track count, compressed shell length, directory length**. The zlib shell excludes the JPEG and the holes. The directory is a sorted list of absolute (offset, length) u32 pairs, one per band. A hole covers entropy bytes **except the last byte**, which remains in the shell with its unused bits. QP streams, alignment, BMFF boxes, track headers and all other data stay in the shell. Reconstruct the skeleton first and validate the directory against its parsed CMP1 geometry before decoding. Packet lengths exclude their own four bytes; no trailing payload is allowed.
+Immediately after the preview prefix, the little-endian u32 header is **ID, original preview offset, removed byte count, last track width, last track height, track count, compressed shell length, directory length**. The zlib shell excludes the original preview sample and the holes. The directory is a sorted list of absolute (offset, length) u32 pairs, one per band. A hole covers entropy bytes **except the last byte**, which remains in the shell with its unused bits. QP streams, alignment, BMFF boxes, track headers and all other data stay in the shell. Reconstruct the skeleton first and validate the directory against its parsed CMP1 geometry before decoding. Packet lengths exclude their own four bytes; no trailing payload is allowed.
 
 - Tracks are in file order. With zero levels, one length-prefixed packet per track uses the existing Bayer predictor format. The offset is +8192, never a clamp. The inverse re-emits adaptive Rice codes, escapes and flat runs; both length and final significant bits must agree.
 - With three levels, one length-prefixed packet per band in tile/plane/band order uses the existing bounded binary rANS blocks. LL uses the clamped gradient. The other bands model signed quantized values directly. ID 9 decodes plane 1 first; same-band magnitudes in its centre and four neighbours condition the other planes. No inverse wavelet, demosaic, new quantization or re-rendering. Bit-exact restoration of C-RAW means the bytes **as recorded**, not recovering information the camera discarded.
 
-开发版新增 CR3 专用传感器包，外层、XMP 与 Windows 文件信息不变。7/23 对应 RAW 标准/高压缩；8/9 对应 C-RAW 标准/高压缩。不裁掉暗边，不更改量化，不改写机内 JPEG。编码时逐带重发核对，写入前用独立进程还原整份文件比对。Build 17 无法还原新包，务必保留配套解码器，新版仍兼容旧归档。
+### JPEG as side information
+
+Only the last track is guided. The decoder uses the unchanged camera JPEG prefix, the aligned 4:2:2 integer IDCT in [guide.hpp](lab/src/guide.hpp) and CMT3 SensorInfo tag 0xe0. The width, height and inclusive active borders must agree. Coordinates are not EXIF-rotated. Unsupported JPEG layouts and unprofitable filters keep ID 23 or 9.
+
+- ID 24 begins its last length-prefixed part with a 24-bit little-endian band mask and 256 little-endian 16-bit biased Q8 taps (stored value minus 8192), then the normal NN payload. Groups: 16 brightness bins × four phases × axial Laplacians of radius 1, 2, 4 and 8. An eight-pixel perimeter and masked margins are unchanged. In selected bands, add the rounded correction modulo 16384. Only quantized taps are needed at decode; no floating-point fitting or external image is needed. The 515 extra bytes count against the savings.
+- IDs 10/11 place a low-bit-first bitmap of ceil(bands/8) bytes immediately before the last track's first block length. A clear bit selects the ID 9 model. Set bits condition the length and sign probabilities on the registered JPEG 5/3 decomposition, with the original model as a prior. ID 10 forms a guide in twice-luma units from a 2×2 cell. ID 11 centres the separable [1,2,1] kernel on each phase and uses (sum+4) >> 3. No camera coefficient changes value.
+
+### Canon HDR preview
+
+The supported Canon CRAW type-4 sample consists of length-prefixed HEVC tiles. The HEIC prefix is `ftyp(heix) + meta + mdat + zero-sized free header`. The HEIF grid and item locations reference slices inside the **unchanged** sample. The private payload and RARC trailer are inside the free box, extending to EOF. The prefix length includes the wrapper; the hole in the original CR3 excludes it. Only the original sample goes back at the recorded offset. Regenerate the wrapper from the restored skeleton and compare before accepting the archive. These packets do not use a JPEG predictor. No HEVC decoder is involved in encoding or recovery.
+
+开发版 24 用原始 JPEG 亮度预测 Bayer，11 按四个采样相位预测小波系数的幅值和符号；仍能读 7、8、9、10、23。辅助轨不变，暗边和量化信息不丢弃。支持的 HDR 样本使用 HEIC 原样封装机内 HEVC 瓦片，无需转码或外置解码器即可还原。外层目录、XMP 与 Windows 文件信息不变。Build 17 无法还原新包，请保留配套解码器。
 
 ## Canon EOS · 10
 

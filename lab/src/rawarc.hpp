@@ -1,5 +1,5 @@
 #pragma once
-// RARC1: versioned outer record. The JPEG prefix remains visible to galleries.
+// RARC1: versioned outer record. The JPEG or HEIC prefix remains visible to galleries.
 // No paths from untrusted metadata are used to open files.
 #include <cctype>
 namespace rawarc {

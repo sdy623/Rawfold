@@ -11,6 +11,7 @@ from pathlib import Path
 import shutil
 import struct
 import subprocess
+import sys
 
 from cr3_bench import (RUNS, RESERVE, checksum, file_times, need, read_record,
                        regular, remove_copy, save, sha, sources)
@@ -25,10 +26,13 @@ def main():
     parser.add_argument('--mode', choices=('archive-balanced', 'archive'), default='archive-balanced')
     parser.add_argument('--craw', action='store_true', help='Exercise the C-RAW wavelet packet')
     parser.add_argument('--heic', action='store_true', help='EOS R8 HEVC tiles and default output names')
+    parser.add_argument('--gui', action='store_true', help='Run Studio/WIC against the verified HEIC archive')
     parser.add_argument('--prior', type=Path, help='Earlier CRX binary for a backwards-compatibility test')
     parser.add_argument('--prior-jpeg', type=Path, help='First JPEG-assisted CRX binary (ID 10/24)')
     parser.add_argument('--decoder', type=Path, help='Optionally restore with a different ISA build')
     args = parser.parse_args()
+    if args.gui and not args.heic:
+        parser.error('--gui requires --heic')
     old, new = (p.resolve(strict=True) for p in (args.baseline, args.exe))
     decoder = args.decoder.resolve(strict=True) if args.decoder else new
     need(os.name == 'nt' and checksum(old) != checksum(new), 'Use Build 17 and a new Windows CLI')
@@ -156,6 +160,10 @@ def main():
             results['prior_jpeg_SHA256']=checksum(older)
             roundtrip(older, 'previous_jpeg', src, True)
     arc, rec = roundtrip(new, 'sensor', src, True)
+    if args.gui:
+        subprocess.run([sys.executable,'-B',Path(__file__).with_name('cr3_heic_ui_test.py')],
+                       env=dict(os.environ,RAWFOLD_TEST_HEIC=str(arc)),check=True)
+        results['gui']='PASS'
     results['checks']['old_refused'] = unpack(arc, 'old_refused', True, old)
 
     # Keep the RARC digest valid so the CRX bounds checks actually execute.
@@ -171,6 +179,29 @@ def main():
     results['checks']['directory_refused'] = err
 
     if args.heic:
+        # Never mislabel an HEIC payload as JPEG. Deliberately break the HDR
+        # grid, then append a valid smaller camera JPEG: it must not be used.
+        for op,original in (('preview',arc),('embedded-heic',src)):
+            case=op+'_suffix'
+            folder=work/case
+            folder.mkdir()
+            error=run(new,op,original,folder/'wrong.JpG',True)
+            need('use .HEIC output' in error,error)
+            results['checks'][case]=error
+        jpg_source=source.with_name('RPU4515.CR3')
+        need(checksum(jpg_source)==next(r['sha256'] for r in sources() if r['name']==jpg_source.name),
+             jpg_source)
+        at,n,*_=map(int,run(new,'embedded',jpg_source,None).split())
+        jpg=jpg_source.read_bytes()[at:at+n]
+        damaged=raw.replace(b'GRID',b'GR!D')
+        need(damaged!=raw and jpg.startswith(b'\xff\xd8'), 'missing grid or JPEG')
+        # A top-level free box keeps the BMFF structurally valid.
+        hybrid=write('unsupported.CR3',damaged+struct.pack('>I4s',8+n,b'free')+jpg,32)
+        folder=work/'no_downgrade'
+        folder.mkdir()
+        error=run(new,args.mode,hybrid,folder/'no.RAWARC.JPG',True)
+        need('Unsupported or damaged Canon HDR preview' in error,error)
+        results['checks']['no_downgrade']=error
         # A valid outer digest must not excuse a modified HEIF item table.
         bad = bytearray(arc.read_bytes())
         pos = bad.index(b'iloc',0,prefix)

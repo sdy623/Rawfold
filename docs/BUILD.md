@@ -9,13 +9,13 @@ Target: **Windows x64**, CPython 3.12, Zig 0.13.0, PySide6 Essentials 6.12.1. Ru
 After staging the runtime and Python dependencies as below, build into a **separate** stage. The source desktop checks this stage before the historical raw10 engine. Use the Python entry point: the released Windows packages and their shortcuts still run Build 17.
 
 ```powershell
-python -B tools/build.py --stage cr3guided --simd portable
-python -B tools/check.py --exe build/cr3guided/windows/cr2c-lab.exe --mode full
+python -B tools/build.py --stage cr3jpeg --simd portable
+python -B tools/check.py --exe build/cr3jpeg/windows/cr2c-lab.exe --mode full
 python -B lab/studio.py --self-test
 python -B lab/studio.py
 ```
 
-On suitable hardware, also build with `--simd vnni`. A copy of `build/cr3guided/windows-vnni/cr2c-lab.exe` named `cr2c-vnni.exe` beside the portable engine enables automatic dispatch. The portable engine must remain present. See the [paired CR3 protocol](../benchmarks/cr3/README.md) for fresh measurements.
+On suitable hardware, also build with `--simd vnni`. A copy of `build/cr3jpeg/windows-vnni/cr2c-lab.exe` named `cr2c-vnni.exe` beside the portable engine enables automatic dispatch. The portable engine must remain present. See the [paired CR3 protocol](../benchmarks/cr3-jpeg/README.md) for fresh measurements. Let the CLI choose the output suffix: JPEG inputs produce `.RAWARC.JPG`, supported HDR inputs produce `.RAWARC.HEIC`. Windows WIC HEIF/HEVC support is needed only to display the latter in Studio.
 
 开发版与已发布的 Build 17 分开构建。完成下文的环境准备后，按上面四条命令启动源码桌面版；不要用旧安装版的快捷方式测试。保留通用版解码器及其所在目录的运行库。
 

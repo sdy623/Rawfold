@@ -504,6 +504,14 @@ void writefile(const fs::path &p, const ByteVec &b) {
 #include "cr3.hpp"
 #include "rawarc.hpp"
 #include "proof.hpp"
+// A mistaken explicit extension would send a gallery to the wrong decoder.
+// Unlabelled staging files are allowed. The input type never depends on this.
+static void previewExtension(const fs::path& dest,bool heic) {
+  auto ext=dest.extension().u8string();
+  for(auto& c:ext)if(c>=u8'a' && c<=u8'z')c-=32;
+  if(heic)check(ext!=u8".JPG" && ext!=u8".JPEG","HEIC preview: use .HEIC output");
+  else check(ext!=u8".HEIC" && ext!=u8".HEIF","JPEG preview: use .JPG output");
+}
 int run(const std::vector<fs::path> &args) {
   if(args.size()==2 && args[1]=="--capabilities") {
     std::cout<<"cr2c-lab4 "<<cpuProfile()<<"\n";return 0;
@@ -540,6 +548,7 @@ int run(const std::vector<fs::path> &args) {
     if(ext=="CR3") {
       if(auto hdr=cr3preview::extract(src)) {
         if(cmd=="embedded-heic") {
+          previewExtension(args[3],true);
           check(!fs::exists(args[3]),"Output already exists; refusing to overwrite");
           writefile(args[3],hdr->prefix);
         } else std::cout<<"0 "<<hdr->prefix.size()<<" "<<hdr->width<<" "<<hdr->height<<" HEIC\n";
@@ -587,6 +596,7 @@ int run(const std::vector<fs::path> &args) {
   if(generic) {
     out=entry.generic(b,cmd=="pack-refine" || cmd=="pack-max",cmd=="pack-max");
     if(args.size()==3 && cr3preview::isHeic(out))dest.replace_extension(".HEIC");
+    if(args.size()==4)previewExtension(dest,cr3preview::isHeic(out));
     check(!fs::exists(dest),"Output already exists; refusing to overwrite");
   }
   else if(wrapped) {
@@ -622,6 +632,7 @@ int run(const std::vector<fs::path> &args) {
     append(out, b, 0, h.jlen + h.app);
   } else
     out = restore(b);
+  if(cmd=="preview" && args.size()==4)previewExtension(dest,cr3preview::isHeic(out));
   if (packing) {
     if(vault) {
       if(!generic) {auto h=info(out);entry.prefix=h.jlen+h.app;}
