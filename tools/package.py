@@ -43,7 +43,7 @@ for isa in ('portable','avx2','vnni'):
 for name in ('Unpack','PreviewOnly','Check','SelfTest'):
     body=(root/'lab'/(name+'.cmd')).read_text(encoding='ascii')
     body=body.replace(' pack ',' archive-fast ').replace(' pack-nn ',' archive-nn ')
-    body=body.replace('CR2C.JPG archives','CR2C.JPG or RAWARC.JPG archives')
+    body=body.replace('CR2C.JPG archives','CR2C.JPG, RAWARC.JPG or RAWARC.HEIC archives')
     (bin/(name+'.cmd')).write_text(body,encoding='ascii',newline='\r\n')
 template=(root/'lab/Pack-NN.cmd').read_text().replace('Canon EOS CR2','camera RAW')
 jobs={'Pack':'archive-fast','Pack-NN':'archive-nn','Archive':'archive'}
@@ -71,13 +71,17 @@ if source.is_file():
         raise ValueError('Unapproved trial archive')
     subprocess.run([bin/'cr2c-lab.exe','verify',source],check=True)
     shutil.copy2(source,bin/'example'/trial)
-shutil.copy2(root/'FORMAT-LAB.md',folder)
-guide=(root/'lab/STUDIO.md').read_text(encoding='utf8').replace('../benchmarks/10/BENCHMARK.md','BENCHMARK.md')
+fmt=(root/'FORMAT-LAB.md').read_text(encoding='utf8').replace('](benchmarks/','](Bench/benchmarks/')
+(folder/'FORMAT-LAB.md').write_text(fmt,encoding='utf8')
+guide=(root/'lab/STUDIO.md').read_text(encoding='utf8').replace('../benchmarks/18/BENCHMARK.md','BENCHMARK.md')
 (folder/'STUDIO.md').write_text(guide,encoding='utf8')
 # Bench is isolated from the app and never required by the decoder. Only
 # ship explicit code, manifests and measurements, not the benchmark photos.
 bench=folder/'Bench'
 for rel in ('tools/canon10.py','tools/benchmark_figures.py','docs/savings-10.svg','docs/savings-10-zh.svg',
+            'tools/cr3_audit.py','tools/cr3_jpeg_audit.py','tools/cr3_bench.py','tools/cr3_jpeg_bench.py',
+            'tools/cr3_parts.py','tools/cr3_test.py','lab/photo_exif.py','FORMAT-LAB.md','docs/BUILD.md',
+            'docs/cr3-18.svg','docs/cr3-18-zh.svg','benchmarks/18/BENCHMARK.md',
             'docs/canon-10.svg','docs/canon-10-zh.svg','tools/audit_studio08.py','tools/brand_benchmark.py','tools/fuji_guidance.py','tools/cameras08.py','tools/release08_check.py','lab/studio_proof.py',
             'tools/release_benchmark.py','tools/digikam92.py','tools/paired.py','lab/raw_record.py','lab/studio_i18n.py',
             'results/base/sources.csv','results/base/previews-5D3.csv','evidence/fixed5d3/proof/runs.csv',
@@ -103,8 +107,21 @@ for filename in ('inputs.csv','modes.csv','runs.csv','preview.csv','environment.
     rel=Path('benchmarks/10')/filename
     (bench/rel).parent.mkdir(parents=True,exist_ok=True)
     shutil.copy2(root/rel,bench/rel)
-report=(root/'benchmarks/10/BENCHMARK.md').read_text(encoding='utf8')
-report=report.replace('](./','](Bench/benchmarks/10/').replace('](../08/','](Bench/benchmarks/08/').replace('](../../docs/','](Bench/docs/')
+studies={
+    'cr3':('README.md','cross.csv','first.csv','profiles.csv','ratio.csv','savings.svg','stats.csv'),
+    'cr3-jpeg':('README.md','auxiliary.csv','bayer-sample.csv','heic.csv','idct.csv','online-sample.csv',
+                'parts.csv','phase-ablation.csv','tiles.json','wavelet.csv','guards/bayer2.json',
+                'guards/hdr3.json','guards/hdrGui.json','guards/wave2.json',
+                *(stage+'/'+f for stage in ('cell','phase')
+                  for f in ('environment.json','runs.csv','storage.csv','summary.csv')))
+}
+for study,files in studies.items():
+    for filename in files:
+        rel=Path('benchmarks')/study/filename
+        (bench/rel).parent.mkdir(parents=True,exist_ok=True)
+        shutil.copy2(root/rel,bench/rel)
+report=(bench/'benchmarks/18/BENCHMARK.md').read_text(encoding='utf8')
+report=report.replace('](../../docs/','](Bench/docs/').replace('](../','](Bench/benchmarks/')
 (folder/'BENCHMARK.md').write_text(report,encoding='utf8')
 if subprocess.check_output([bin/'cr2c-lab.exe','--archive-version']).strip()!=b'RARC2':
     raise RuntimeError('Use a current RARC2 core')
@@ -118,6 +135,8 @@ for task,extra in (('audit',[]),('conformance',[]),('audit',['--fuji'])):
 subprocess.run([sys.executable,'-B','tools/canon10.py','audit','--out','benchmarks/10'],check=True,cwd=bench)
 subprocess.run([sys.executable,'-B','tools/release_benchmark.py','--step','audit','--out','benchmarks/10/regression'],check=True,cwd=bench)
 subprocess.run([sys.executable,'-B','tools/benchmark_figures.py'],check=True,cwd=bench)
+for audit in ('cr3_audit.py','cr3_jpeg_audit.py'):
+    subprocess.run([sys.executable,'-B','tools/'+audit],check=True,cwd=bench)
 licenses=folder/'licenses'
 shutil.copy2(Path(sys.base_prefix)/'LICENSE.txt',licenses/'Python.txt')
 notices=[]

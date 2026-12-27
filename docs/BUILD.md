@@ -1,23 +1,14 @@
 # Building Rawfold
 
-[English README](../README.md) · [简体中文](#中文) · [Format and compatibility](../FORMAT-LAB.md) · [Package checks](../benchmarks/17/windows-010-build17.log)
+[English README](../README.md) · [简体中文](#中文) · [Format and compatibility](../FORMAT-LAB.md) · [Package checks](../benchmarks/18/windows-010-build18.log)
 
 Target: **Windows x64**, CPython 3.12, Zig 0.13.0, PySide6 Essentials 6.12.1. Run PowerShell from the project root. The desktop app and the CLI share the same C++20 engine.
 
-## CR3 development build
+## Canon CR3
 
-After staging the runtime and Python dependencies as below, build into a **separate** stage. The source desktop checks this stage before the historical raw10 engine. Use the Python entry point: the released Windows packages and their shortcuts still run Build 17.
+Use the same `cr3jpeg` stage for all three engines. Do not reuse a Build 17 binary. Let the CLI choose the suffix: JPEG-bearing CR3s produce `.RAWARC.JPG`; supported HDR files produce `.RAWARC.HEIC`. Only display in Studio needs Windows HEIF/HEVC support. See the [paired protocol](../benchmarks/cr3-jpeg/README.md#reproduce) for live tests.
 
-```powershell
-python -B tools/build.py --stage cr3jpeg --simd portable
-python -B tools/check.py --exe build/cr3jpeg/windows/cr2c-lab.exe --mode full
-python -B lab/studio.py --self-test
-python -B lab/studio.py
-```
-
-On suitable hardware, also build with `--simd vnni`. A copy of `build/cr3jpeg/windows-vnni/cr2c-lab.exe` named `cr2c-vnni.exe` beside the portable engine enables automatic dispatch. The portable engine must remain present. See the [paired CR3 protocol](../benchmarks/cr3-jpeg/README.md) for fresh measurements. Let the CLI choose the output suffix: JPEG inputs produce `.RAWARC.JPG`, supported HDR inputs produce `.RAWARC.HEIC`. Windows WIC HEIF/HEVC support is needed only to display the latter in Studio.
-
-开发版与已发布的 Build 17 分开构建。完成下文的环境准备后，按上面四条命令启动源码桌面版；不要用旧安装版的快捷方式测试。保留通用版解码器及其所在目录的运行库。
+三个核心均使用下文的 `cr3jpeg` 目录，不要混入旧版程序。建议让命令行自动选择归档后缀。HDR 机内预览由系统组件显示，归档、校验和还原不依赖这些组件。
 
 ## Offline checks
 
@@ -27,6 +18,7 @@ These commands need only Python 3.12. They read the checked-in measurements and 
 python -B tools/feedback_test.py
 python -B tools/photo_exif_test.py
 python -B tools/cr3_audit.py
+python -B tools/cr3_jpeg_audit.py
 python -B tools/audit_studio08.py
 python -B tools/canon10.py audit --out benchmarks/10
 python -B tools/release_benchmark.py --step audit --out benchmarks/10/regression
@@ -56,17 +48,17 @@ $py = '.\lab\.venv\Scripts\python.exe'
 & $py -m pip install -r requirements-build.txt
 if ($LASTEXITCODE) { throw 'Cannot install build dependencies' }
 $env:ZIG = (Resolve-Path '.\lab\.venv\Lib\site-packages\ziglang\zig.exe').Path
-& $py tools/build.py --stage raw10 --simd portable
+& $py tools/build.py --stage cr3jpeg --simd portable
 if ($LASTEXITCODE) { throw 'Compilation failed' }
 & $py lab/studio.py
 ```
 
-The CLI is `build/raw10/windows/cr2c-lab.exe`. `raw10` is an internal engine stage, **not** the app version. The app uses the portable engine to detect CPU support. Do not run a specialized executable directly on an incompatible CPU.
+The CLI is `build/cr3jpeg/windows/cr2c-lab.exe`. `cr3jpeg` is an internal engine stage, **not** the app version. The app uses the portable engine to detect CPU support. Do not run a specialized executable directly on an incompatible CPU.
 
 With the demo present, close the app and run:
 
 ```powershell
-& $py tools/check.py --exe build/raw10/windows/cr2c-lab.exe --mode full
+& $py tools/check.py --exe build/cr3jpeg/windows/cr2c-lab.exe --mode full
 if ($LASTEXITCODE) { throw 'Round trip failed' }
 & $py lab/studio.py --self-test
 if ($LASTEXITCODE) { throw 'Desktop self-test failed' }
@@ -80,21 +72,21 @@ Build both accelerated variants, then freeze the folder and standalone app:
 
 ```powershell
 foreach ($cpu in 'avx2','vnni') {
-    & $py tools/build.py --stage raw10 --simd $cpu
+    & $py tools/build.py --stage cr3jpeg --simd $cpu
     if ($LASTEXITCODE) { throw "Compilation failed: $cpu" }
 }
-& $py tools/package.py Rawfold010b17Release --stage raw10 --onefile
+& $py tools/package.py Rawfold010b18Release --stage cr3jpeg --onefile
 if ($LASTEXITCODE) { throw 'Freezing failed' }
 ```
 
-The app folder is `build/Rawfold010b17Release/dist/Rawfold`. Keep it intact. To generate the MSI, ZIP, standalone EXE and SHA-256 list, extract [WiX 3.14.1](https://github.com/wixtoolset/wix3/releases/tag/wix3141rtm) `wix314-binaries.zip` into `build/wix314`. The tested toolset ZIP had SHA-256 `6ac824e1642d6f7277d0ed7ea09411a508f6116ba6fae0aa5f2c7daa2ff43d31`. Windows Installer must be available for ICE validation.
+The app folder is `build/Rawfold010b18Release/dist/Rawfold`. Keep it intact. To generate the MSI, ZIP, standalone EXE and SHA-256 list, extract [WiX 3.14.1](https://github.com/wixtoolset/wix3/releases/tag/wix3141rtm) `wix314-binaries.zip` into `build/wix314`. The tested toolset ZIP had SHA-256 `6ac824e1642d6f7277d0ed7ea09411a508f6116ba6fae0aa5f2c7daa2ff43d31`. Windows Installer must be available for ICE validation.
 
 ```powershell
-& $py tools/windows_release.py build/Rawfold010b17Release --wix build/wix314
+& $py tools/windows_release.py build/Rawfold010b18Release --wix build/wix314
 if ($LASTEXITCODE) { throw 'Packaging failed' }
 ```
 
-Output: `build/Rawfold-0.1.0-build17-Windows-x64/`. Use a new stage and `--out build/<new-name>` for a repeat. [Release identity](../lab/app_version.py): product 0.1.0, file version 0.1.0.17, build 17. The [Build 16 source](https://github.com/sdy623/Rawfold/tree/f7f70e493e69b793f761a56a9cbf8520a6b521d4) remains available. Build 17 keeps the same UpgradeCode and has a distinct ProductCode. The current-user upgrade from Build 16 was tested on Windows x64. The release includes the optional Nikon demo. A fresh build can have different digests.
+Output: `build/Rawfold-0.1.0-build18-Windows-x64/`. Use a new stage and `--out build/<new-name>` for a repeat. [Release identity](../lab/app_version.py): product 0.1.0, file version 0.1.0.18, build 18. [Build 17 source](https://github.com/sdy623/Rawfold/tree/898d2e31df4ded5675146a8645799aa3a0267f6f) remains available. The MSI uses the same UpgradeCode and a new ProductCode. The published packages include the optional Nikon sample. To include it, copy `bin/example/RPU898.NEF.RAWARC.JPG` from a verified portable package into `build/cr3jpeg/example/` before packaging. The packager checks its digest and restores it for verification. Fresh builds may have different digests.
 
 Run `python -B tools/language_test.py -v` with the desktop dependencies installed to check translations, preferences and queue protection. To test a particular launch language, set `$env:RAWFOLD_LANG='en'` or `'zh'` for that process. Unset it to use the saved choice or Windows display language.
 

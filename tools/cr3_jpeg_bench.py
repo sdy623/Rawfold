@@ -210,7 +210,7 @@ def main():
     parser.add_argument('--baseline',type=Path,required=True)
     parser.add_argument('--exe',type=Path,required=True)
     parser.add_argument('--out',type=Path,required=True)
-    parser.add_argument('--heic-ref',type=Path,default=root/'runs/Cr3Preview19/heic.csv')
+    parser.add_argument('--heic-ref',type=Path,default=root/'benchmarks/cr3-jpeg/heic.csv')
     parser.add_argument('--mode',choices=MODES,default='archive')
     parser.add_argument('--probe-all',action='store_true',help='Never reuse matching preview evidence')
     parser.add_argument('--smoke',choices=('jpeg','heic'),help='Diagnostic only: first pair in this format')

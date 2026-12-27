@@ -1,8 +1,8 @@
 # Rawfold · RARC2 / RARC1 / CR2C
 
-## Canon CR3 / CRX · development format
+## Canon CR3 / CRX · Build 18
 
-These are new **kind 3** packets, not changes to a CR2 mode or to the outer RARC1/2 footer. Only the new decoder restores them. Build 17 archives (including generic CR3) remain readable. Save the matching decoder. See [the paired study](benchmarks/cr3/README.md) for coverage.
+These are new **kind 3** packets, not changes to a CR2 mode or to the outer RARC1/2 footer. Only the new decoder restores them. Build 17 archives (including generic CR3) remain readable. Save the matching decoder. See the [Build 18 study](benchmarks/cr3-jpeg/README.md) and [previous CRX controls](benchmarks/cr3/README.md).
 
 | ID | Input | Reversible transform |
 |---:|---|---|
@@ -32,7 +32,7 @@ Only the last track is guided. The decoder uses the unchanged camera JPEG prefix
 
 The supported Canon CRAW type-4 sample consists of length-prefixed HEVC tiles. The HEIC prefix is `ftyp(heix) + meta + mdat + zero-sized free header`. The HEIF grid and item locations reference slices inside the **unchanged** sample. The private payload and RARC trailer are inside the free box, extending to EOF. The prefix length includes the wrapper; the hole in the original CR3 excludes it. Only the original sample goes back at the recorded offset. Regenerate the wrapper from the restored skeleton and compare before accepting the archive. These packets do not use a JPEG predictor. No HEVC decoder is involved in encoding or recovery.
 
-开发版 24 用原始 JPEG 亮度预测 Bayer，11 按四个采样相位预测小波系数的幅值和符号；仍能读 7、8、9、10、23。辅助轨不变，暗边和量化信息不丢弃。支持的 HDR 样本使用 HEIC 原样封装机内 HEVC 瓦片，无需转码或外置解码器即可还原。外层目录、XMP 与 Windows 文件信息不变。Build 17 无法还原新包，请保留配套解码器。
+Build 18 的编码 24 用原始 JPEG 亮度预测 Bayer，11 按四个采样相位预测小波系数的幅值和符号；仍能读 7、8、9、10、23。辅助轨不变，暗边和量化信息不丢弃。支持的 HDR 样本使用 HEIC 原样封装机内 HEVC 瓦片，无需转码或外置解码器即可还原。外层目录、XMP 与 Windows 文件信息不变。Build 17 无法还原新包，请保留配套解码器。
 
 ## Canon EOS · 10
 

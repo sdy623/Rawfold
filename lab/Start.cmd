@@ -1,7 +1,7 @@
 @echo off
 setlocal DisableDelayedExpansion
-set "app=%~dp0..\build\Rawfold010b17Release\dist\Rawfold\Rawfold.exe"
-if not exist "%app%" set "app=%~dp0..\build\Rawfold010b17\dist\Rawfold\Rawfold.exe"
+set "app=%~dp0..\build\Rawfold010b18Release\dist\Rawfold\Rawfold.exe"
+if not exist "%app%" set "app=%~dp0..\build\Rawfold010b18\dist\Rawfold\Rawfold.exe"
 if exist "%app%" (
   start "" /wait "%app%" %*
   exit /b

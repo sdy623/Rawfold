@@ -2,7 +2,7 @@
 
 [中文](#中文) · [Format](../../FORMAT-LAB.md) · [Fixed input hashes](../10/inputs.csv) · [Previous CRX study](../cr3/README.md)
 
-**Development builds, not Build 17.** The same 27 CR3s include both RAW and C-RAW. The four HDR files are part of the total. Sizes include the camera preview, model choices, recovery payload and file-information trailer. No external dictionary or sidecar is required. No RAW was converted to C-RAW.
+**Build 18 ships the phase guide in Maximum mode.** The paired measurements below are from the development engines, not a new timing of the installer. The same 27 CR3s include both RAW and C-RAW. The four HDR files are part of the total. Sizes include the camera preview, model choices, recovery payload and file-information trailer. No external dictionary or sidecar is required. No RAW was converted to C-RAW.
 
 | High · bytes on disk | Previous CRX | JPEG cell guide | JPEG phase guide |
 |---|---:|---:|---:|
@@ -75,7 +75,7 @@ Build Windows x64 VNNI engines in separate checkouts on suitable hardware. Previ
 python -B tools/cr3_jpeg_bench.py --samples $samples --baseline $previous --exe $candidate --heic-ref benchmarks/cr3-jpeg/heic.csv --out runs/Cr3Phase
 python -B tools/cr3_test.py --samples $samples --baseline $build17 --exe $candidate --decoder $portable --mode archive --craw --prior $previous --prior-jpeg $cell --out runs/Cr3WaveGuard
 python -B tools/cr3_test.py --samples $samples --baseline $build17 --exe $latest --decoder $latestPortable --mode archive --heic --gui --out runs/Cr3HdrGuard
-python -B tools/cr3_parts.py --samples $samples --exe $latest --reference benchmarks/cr3-jpeg/phase/runs.csv --out runs/Cr3Parts
+python -B tools/cr3_parts.py --samples $samples --exe $latest --decoder $latestPortable --reference benchmarks/cr3-jpeg/phase/runs.csv --out runs/Cr3Parts
 python -B tools/cr3_jpeg_audit.py
 ```
 
@@ -83,7 +83,7 @@ Use the [build guide](../../docs/BUILD.md) and [Canon input manifest](../10/inpu
 
 ## 中文
 
-本地开发版已覆盖同一批 27 张，节省 **10.07147%**。前版拒绝的 4 张按原片全额计算；两版新算法均计入完整归档。按此前可归档的 23 张单独比较，节省率从 **9.40907% 提高到 10.46671%**。要严格超过 20%，整批还需再减 **69,188,659 字节**。
+Build 18 的高压缩档采用相位对齐方案。下文为发布前的三轮配对实测，覆盖同一批 27 张，节省 **10.07147%**。前版拒绝的 4 张按原片全额计算；两版新算法均计入完整归档。按此前可归档的 23 张单独比较，节省率从 **9.40907% 提高到 10.46671%**。要严格超过 20%，整批还需再减 **69,188,659 字节**。
 
 最终程序再次生成并验证了 27 份归档，主体摘要与相位对齐版逐张一致。[逐文件拆分](parts.csv)显示主轨占 486,158,092 字节，即 77.58%。若其余部分保持不变，主轨还要缩小约 14.23% 才能过线；这是目标差距，不是预计收益。
 

@@ -1,8 +1,8 @@
-# Canon CR3 · development codecs
+# Canon CR3 · earlier development codecs
 
 [中文](#中文) · [Input manifest](../10/inputs.csv) · [Recording modes](../10/modes.csv) · [Packet format](../../FORMAT-LAB.md)
 
-**Not in the Build 17 downloads.** A new decoder is required to restore CRX packets. Do not discard an original on the strength of its JPEG preview.
+**Historical comparison.** For the released JPEG-assisted codec and the four HDR files, see [Build 18](../18/BENCHMARK.md). A new decoder is required to restore CRX packets. Do not discard an original on the strength of its JPEG preview.
 
 ## Storage
 
@@ -51,7 +51,7 @@ The two studies produced 276 verified restores and 552 matching preview checks. 
 
 ## Reproduce
 
-Follow the [build instructions](../../docs/BUILD.md#cr3-development-build). On Windows use fresh run directories, the unmodified public samples and matching digiKam. The examples assume the current machine supports VNNI. For the first comparison use the original Build 17 VNNI executable and the initial CRX implementation (checkpoint `ce00450`; the benchmark binary predates the extra write-budget check). The second comparison uses `0041ad4`.
+Follow the [build instructions](../../docs/BUILD.md#canon-cr3). On Windows use fresh run directories, the unmodified public samples and matching digiKam. The examples assume the current machine supports VNNI. For the first comparison use the original Build 17 VNNI executable and the initial CRX implementation (checkpoint `ce00450`; the benchmark binary predates the extra write-budget check). The second comparison uses `0041ad4`.
 
 ```powershell
 # Offline: validate recorded trials, not a fresh run
@@ -78,7 +78,7 @@ The standalone check also exercises the sensor streams of the four unsupported-p
 
 ## 中文
 
-**仅限开发版。** 仍是原清单全部 27 张 CR3，合计 696,867,144 字节。两组实验都逐张交替配对三轮。EOS R5 Mark II、EOS R8 各两张因无合格机内 JPEG 被拒绝，没有缩小或另造预览，也没有替换样片。
+**历史对照实验。** 已发布版本及四张 HDR 原片的新结果见 [Build 18](../18/BENCHMARK.md#中文)。 仍是原清单全部 27 张 CR3，合计 696,867,144 字节。两组实验都逐张交替配对三轮。EOS R5 Mark II、EOS R8 各两张因无合格机内 JPEG 被拒绝，没有缩小或另造预览，也没有替换样片。
 
 - 23 张成功归档的原片合计 **571,508,452 字节**。Build 17 节省 0.85%，标准档节省 6.43%，高压缩档节省 **9.41%**。将 4 张不支持的原片按原大小保留，整批空间节省 **7.72%**。
 - 两组实验共 276 次独立还原、552 次预览比对成功，另 48 次按预期拒绝。标准档归档 / 还原为 31.58 / 8.53 秒，高压缩档为 60.25 / 25.20 秒。在这台机器上，标准档更适合频繁还原的大批量任务。

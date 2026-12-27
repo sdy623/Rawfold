@@ -1,22 +1,24 @@
-# Rawfold 0.1.0 · Build 17 · Lossless RAW compression / 相机 RAW 无损压缩归档
+# Rawfold 0.1.0 · Build 18 · Lossless RAW compression / 相机 RAW 无损压缩归档
 
 ## English
 
-**Development build only:** Supported 14-bit Canon CR3 stills use dedicated RAW or C-RAW compression. Keep the matching decoder. Build 17 can display the JPEG, but cannot restore these new packets. The camera's recording mode is preserved: archiving C-RAW cannot recover information discarded in the camera.
+**New in Build 18:** Supported 14-bit Canon CR3 stills use dedicated RAW or C-RAW compression. Keep the matching decoder. Build 17 can display the JPEG, but cannot restore these new packets. The camera's recording mode is preserved: archiving C-RAW cannot recover information discarded in the camera.
+
+**Previews:** CR3 archives normally end in `.RAWARC.JPG`. Supported HDR captures end in `.RAWARC.HEIC` and retain the full camera HEVC tiles without transcoding. Studio needs Windows HEIF/HEVC support to display them, not to archive, verify or restore. [Benchmarks](../benchmarks/18/BENCHMARK.md)
 
 **Language:** Open **••• → Language / 语言 → English** or **简体中文**. A fresh installation uses Simplified Chinese on Chinese Windows, English otherwise. Your choice is stored per user. The empty start screen switches immediately. If you have a queue or a report, the change applies on the next launch. Finish your batch and save any reports before closing.
 
 1. **Archive**: drop a RAW folder or use **Add folder**. Check the count and XMP sidecars. Choose **Standard** for speed or **Maximum** for space, then **Choose folder** and **Archive**. The app test-restores each file and compares bytes, SHA-256, timestamps and supported flags before saving. Existing files are not overwritten.
-2. **Details**: check skipped items, filter files, or double-click a photo for EXIF and the camera JPEG. A working preview alone does not prove the archive can be restored.
+2. **Details**: check skipped items, filter files, or double-click a photo for EXIF and the embedded preview. A working preview alone does not prove the archive can be restored.
 3. **Verify**: drop archives to check recovery and embedded checksums without the original RAW. **Restore** saves the originals and any included XMPs to a chosen folder. Legacy CR2C archives have no Windows timestamps.
-4. Keep originals and an independent backup. Treat archive JPEGs as read-only. Never resave, rotate or tag them in place. Recycling is off by default and requires a second confirmation after the entire batch passes. XMP files stay in place.
+4. Keep originals and an independent backup. Treat archives as read-only. Never resave, rotate or tag them in place. Recycling is off by default and requires a second confirmation after the entire batch passes. XMP files stay in place.
 5. **••• → Compression feedback** saves a local summary. Do not share the full verification JSON: it may contain private names and paths.
 
 ## 简体中文
 
 **界面语言：** 右上角 **••• → Language / 语言 → 简体中文** 或 **English**。首次打开按 Windows 显示语言选择（中文系统用简体中文，其他系统用英文），之后记住当前用户的选择。空队列可立即切换；已有队列或核验报告时下次启动生效。请先完成任务并保存报告。
 
-Windows x64 · GNU GPL v3（GPL-3.0-only），当前为未签名的实验版本。单文件版可直接打开，运行时会临时展开；安装版仅安装至当前用户，便携 ZIP 请完整解压。请保留原片与独立备份。[Benchmark · English / 中文](../benchmarks/10/BENCHMARK.md)
+Windows x64 · GNU GPL v3（GPL-3.0-only），当前为未签名的实验版本。单文件版可直接打开，运行时会临时展开；安装版仅安装至当前用户，便携 ZIP 请完整解压。请保留原片与独立备份。[Benchmark · English / 中文](../benchmarks/18/BENCHMARK.md)
 
 ## 反馈压缩效果
 
@@ -31,10 +33,10 @@ Windows x64 · GNU GPL v3（GPL-3.0-only），当前为未签名的实验版本�
 1. 打开 Rawfold。直接拖入一张或多张卡的文件夹，或按 **Ctrl+Shift+O** 添加文件夹，默认递归；可在导入前关闭“包含子文件夹”。Ctrl+O 可多选文件。文件夹按当前任务筛选原片或归档，不自动扫描图库。扫描可取消，不改动已排队的照片。手动混合选取的原片和归档在不同队列中。
 2. **默认整批处理**。小窗显示来源、张数、原片大小和配对的 XMP 数量。继续拖入，或点「＋」追加文件夹或文件。在「保存位置」一行点击「选择文件夹」指定目录，不会立即开始。只有明确使用该按钮旁的下拉菜单，才会写在原文件旁。要更改、复制完整路径或撤销，点击已选路径。另存保留文件夹结构，重名的 DCIM 分为 DCIM 和 DCIM (2)。同名文件不覆盖，按卷检查空间。**请勿在处理时拔卡、移动或修改文件。**
 3. **按需打开文件明细**。有同名文件时，概览保留本批总数并显示首个冲突文件名。点「将跳过」查看原因，或换个保存位置。Ctrl+F 搜索路径或名称，点勾选框或按 X 排除文件，Shift 连选，Ctrl+A 全选当前筛选，Ctrl+Shift+A 全部取消。只处理当前筛选中已勾选的照片，包括滚动区外的匹配项。零命中不会运行。「返回概览」收起清单并保留处理范围。清除筛选会重新纳入其他来源仍被勾选的照片。请核对右下角张数。
-4. **高压缩**（默认）优先节省空间，**标准压缩**优先速度。均为无损，始终核对原片。支持的 EOS CR2、部分 14 位 Sony ARW、Nikon NEF 和 Fujifilm X-Trans RAF 自动选择合适的路径。**仅开发版**还支持部分 14 位 Canon CR3 的 RAW、C-RAW 专用压缩，须保留配套解码器，Build 17 不能还原新包。C-RAW 还原到相机写出的文件，不会补回相机已舍弃的信号。只含通用格式时不显示无效的压缩级别。无足够大机内 JPEG 时拒绝归档。原片与成品各限 96 MiB。压缩后，在本次队列核对实际产物大小和每张结果。
+4. **高压缩**（默认）优先节省空间，**标准压缩**优先速度。均为无损，始终核对原片。支持的 EOS CR2、部分 14 位 Sony ARW、Nikon NEF 和 Fujifilm X-Trans RAF 自动选择合适的路径。**Build 18 新增**部分 14 位 Canon CR3 的 RAW、C-RAW 专用压缩，须保留配套解码器，Build 17 不能还原新包。C-RAW 还原到相机写出的文件，不会补回相机已舍弃的信号。只含通用格式时不显示无效的压缩级别。支持的 HDR 照片原样封装全尺寸 HEVC 瓦片，输出 `.RAWARC.HEIC`。Windows 的 HEIF/HEVC 组件仅用于显示，不影响归档、校验或还原。没有合适的预览时拒绝归档。原片与成品各限 96 MiB。压缩后，在本次队列核对实际产物大小和每张结果。
 5. **点击“归档 N 张”**。已发现的冲突和无预览文件会跳过，未加载的预览问题也可能在运行时发现。每张先暂存，独立进程还原原片及边车，逐字节和 SHA-256 核对，比较文件时间和四个属性，再复查源和归档，无覆盖移入。单张失败不阻断后续项。“完成本张后停止”先完成本张。进度条只计成功项。查看别的照片可暂离，点“跟随进度”返回。
 6. 结果只统计本次范围。「打开文件夹」打开输出位置，「下一批」清空队列和目标，不删除文件。有遗漏时点「查看原因」定位到未完成项，点错误提示右侧的「重试 N 张」只勾选未完成项，重新选择目标并确认，已成功的项目不会自动再跑。重试前如需整批核验报告，请先导出。点「查看明细」，选中成功项可看「单张凭证」，双击状态也能看。节省率只统计成功项，分母包括随附 XMP。JSON 核验报告不会覆盖已有文件；切换后可从右上角 ••• 菜单导出最近一批，下一批归档完成或退出会清除内存记录。报告不是恢复依赖，也不代表今后归档一直完好。
-7. “校验 N 份归档”把成功项放进校验队列，不会立即开始。**校验**完整解码并核对内置摘要，无需外部原片。**还原**另存为 `.restored.CR2`、`.restored.NEF` 等，带出归档时的 XMP。右上角 ••• → **导出 JPEG 预览**只生成普通 JPEG，不能从它恢复原片。在各任务也可直接拖入归档目录。
+7. “校验 N 份归档”把成功项放进校验队列，不会立即开始。**校验**完整解码并核对内置摘要，无需外部原片。**还原**另存为 `.restored.CR2`、`.restored.NEF` 等，带出归档时的 XMP。右上角 ••• → **导出机内预览**只生成普通 JPEG 或 HEIC，不能从它恢复原片。在各任务也可直接拖入归档目录。
 
 ## 边车归档和命名
 
@@ -53,7 +55,7 @@ Windows x64 · GNU GPL v3（GPL-3.0-only），当前为未签名的实验版本�
 
 ## 时间与备份边界
 
-- Rawfold 沿用 08 的 `archive*` 格式：CR2 输出 `.CR2C.JPG`，通用 RAW 追加 `.RAWARC.JPG`。文件内记录原始文件名、Windows 创建及最后写入时间、最后访问时间快照、只读、隐藏、存档和非内容索引位。校验和还原页可查看记录，时间用 UTC。文件名只作参考，重命名后不会按内部路径写盘。目标盘需支持原始时间精度；访问时间会随系统读取改变。系统识别的时间不是 EXIF 拍摄时间。
+- Rawfold 沿用 08 的 `archive*` 格式：CR2 输出 `.CR2C.JPG`，其他 RAW 通常追加 `.RAWARC.JPG`，部分 CR3 追加 `.RAWARC.HEIC`。文件内记录原始文件名、Windows 创建及最后写入时间、最后访问时间快照、只读、隐藏、存档和非内容索引位。校验和还原页可查看记录，时间用 UTC。文件名只作参考，重命名后不会按内部路径写盘。目标盘需支持原始时间精度；访问时间会随系统读取改变。系统识别的时间不是 EXIF 拍摄时间。
 - 不包含父目录信息、ACL、所有者、另附数据流、系统位、ChangeTime、文件 ID、硬链接关系及其他扩展属性。程序不自动移除原片，不清理存储卡，不自动写回图库。**不能把通过当作删除唯一原片或格式化存储卡的许可。**
 - 旧版归档仍可解压，不会凭空补出文件时间；旧解码器不能还原新格式。CLI 的 `pack*` 仅用于对照，仍生成无文件时间的旧格式。请为新归档保存配套解码程序。
 
@@ -63,12 +65,12 @@ Windows x64 · GNU GPL v3（GPL-3.0-only），当前为未签名的实验版本�
 
 打开「文件明细」，双击照片进入单张预览。直方图下方显示相机、镜头、焦距、光圈、快门和 ISO；照片下方显示拍摄时间（相机时间，不是文件创建时间）。点击 ⓘ 收起信息或按 F 进入专注模式，照片下方会保留参数摘要。窗口高度不足时，向下滚动右栏可查看全部参数。
 
-查看归档时不需要原片。程序只读取机内 JPEG 或原始文件头中的有限字段，不会把 RAW 解到磁盘。部分镜头只记录规格而非型号，缺失项显示「—」。预览信息不能代替「完整校验」。
+查看归档时不需要原片。程序只读取机内预览或原始文件头中的有限字段，不会把 RAW 解到磁盘。部分镜头只记录规格而非型号，缺失项显示「—」。预览信息不能代替「完整校验」。
 
-- 右上角 ••• → **导出 JPEG 预览** 可另存预览。首页底部「试用示例」载入随包 CC0 样例，优先 Nikon D750（RPU898），也支持仅有 Canon RPU771 的源码构建，不会立即写入。使用 Rawfold 还原 6D Mark II 单分片 CR2；旧版程序不一定支持。启动页是纯色拖放区。导入后，概览仅显示一张缩略图用于识别批次，点击「文件明细」再看其他文件。
+- 右上角 ••• → **导出机内预览** 可另存预览。首页底部「试用示例」载入随包 CC0 样例，优先 Nikon D750（RPU898），也支持仅有 Canon RPU771 的源码构建，不会立即写入。使用 Rawfold 还原 6D Mark II 单分片 CR2；旧版程序不一定支持。启动页是纯色拖放区。导入后，概览仅显示一张缩略图用于识别批次，点击「文件明细」再看其他文件。
 - 点击底部胶片带或按 ← / → 切换。G 打开接触表，同时查看多张照片和 ISO，工具栏滑块调整缩略图大小，双击回到单张。Ctrl+L 切换照片与文件列表；Delete 仅从队列移除。胶片带可滚动。
-- 在照片上按住鼠标左键拖动，放大镜显示该点的原尺寸机内 JPEG。P 可固定开启，再按 P 关闭。
-- 单张按 F 隐藏侧栏和队列，Esc 返回。双击照片、空格或 100% 打开原尺寸机内预览，按住鼠标拖动画面。显示的直方图从机内 JPEG 的缩放图采样，不是 RAW 曝光表。
+- 在照片上按住鼠标左键拖动，放大镜显示该点的原尺寸机内预览。P 可固定开启，再按 P 关闭。
+- 单张按 F 隐藏侧栏和队列，Esc 返回。双击照片、空格或 100% 打开原尺寸机内预览，按住鼠标拖动画面。显示的直方图从机内预览的缩放图采样，不是 RAW 曝光表。
 - 右上角 ••• 菜单提供安全提示和“减少动效”。界面不需要浏览器，不保存照片历史。
 
 ## 离线自测与批处理

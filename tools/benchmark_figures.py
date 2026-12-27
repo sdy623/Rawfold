@@ -89,13 +89,43 @@ def canon(zh):
            'No JPEG = no suitable camera JPEG; file rejected.     — = no sample for this mode.',16,GRAY)
     return c.svg()
 
+def cr3(zh):
+    data=[r for r in load('benchmarks/cr3-jpeg/phase/runs.csv')
+          if r['variant']=='candidate' and r['round']=='1']
+    rows={(r['camera'],r['quality']):r for r in data}
+    cameras=list(dict.fromkeys(r['camera'] for r in data))
+    need(len(rows)==len(data)==27 and len(cameras)==15 and all(
+        r['status']==r['cmp']==r['times']=='PASS' for r in data),'CR3 coverage')
+    c=Chart('佳能 CR3  /  按机型与记录模式节省的空间' if zh else
+            'Canon CR3  /  space saved by camera and recording mode',790)
+    c.text(38,84,'Build 18   ·   高压缩   ·   每格一张原片，含全尺寸预览和还原数据' if zh else
+           'Build 18   ·   Maximum   ·   One file per bar, including the full preview and recovery data',18,GRAY)
+    c.text(38,133,'相机' if zh else 'CAMERA',16,GRAY,600)
+    c.text(248,133,'RAW',19,AMBER,600)
+    c.text(728,133,'C-RAW',19,MINT,600)
+    for x in (248,728):
+        for v in (0,5,10,15,20):
+            c.text(x+v*17,162,f'{v}%',15,GRAY,400,'middle')
+    for i,name in enumerate(cameras):
+        y=196+i*37+8*(name=='EOS 90D')
+        if name=='EOS 90D':c.rect(38,y-26,1120,1,'#40464b')
+        c.text(38,y+5,name,18)
+        for x,q,color in ((248,'RAW',AMBER),(728,'CRAW',MINT)):
+            r=rows.get((name,q))
+            if r:
+                c.bar(x,y,340,100*(1-int(r['archive_B'])/int(r['orig_B'])),20,color)
+            else:c.text(x,y+5,'—',18,GRAY)
+    c.text(38,765,'—  清单无该模式样本。R5 Mark II 和 R8 的四张 HDR 原片均已计入。' if zh else
+           '—  No sample for this mode. All four HDR files from the R5 Mark II and R8 are included.',17,GRAY)
+    return c.svg()
+
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--write',action='store_true',help='Regenerate the project-owned figures')
     args=p.parse_args()
-    for name,draw in [('savings',overview),('canon',canon)]:
+    for name,draw in [('savings-10',overview),('canon-10',canon),('cr3-18',cr3)]:
         for cn in (False,True):
-            path=root/'docs'/(name+'-10'+('-zh' if cn else '')+'.svg')
+            path=root/'docs'/(name+('-zh' if cn else '')+'.svg')
             body=draw(cn)
             if args.write:path.write_text(body,encoding='utf-8',newline='\n')
             need(path.read_text(encoding='utf-8')==body,path)

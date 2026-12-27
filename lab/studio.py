@@ -242,8 +242,7 @@ class Studio(QWidget):
         face.setHintingPreference(QFont.PreferVerticalHinting)
         self.setFont(face)
         self.setObjectName('window');self.setStyleSheet(STYLE)
-        dev = not getattr(sys,'frozen',False) and EXE.parent.parent.name in ('cr3jpeg','cr3guided')
-        self.setWindowTitle('Rawfold · CR3 dev' if dev else 'Rawfold')
+        self.setWindowTitle('Rawfold')
         self.setWindowIcon(QIcon(mark()));self.setAcceptDrops(True)
         self.reading=False
         self.normalBatch=QSize(624,416)

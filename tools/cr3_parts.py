@@ -63,11 +63,15 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     for name in ('samples','exe','out','reference'):
         parser.add_argument('--'+name, type=Path, required=True)
+    parser.add_argument('--decoder', type=Path,
+                        help='Also unpack each archive with this release engine and check bytes and file information')
     a=parser.parse_args()
     out=a.out.absolute()
     folder=a.samples.resolve(strict=True)
     exe=a.exe.resolve(strict=True)
     signature=checksum(exe)
+    decoder=a.decoder.resolve(strict=True) if a.decoder else None
+    decoder_signature=checksum(decoder) if decoder else None
     need(out.resolve()==out and RUNS in out.parents and not out.is_relative_to(folder)
          and not folder.is_relative_to(out) and ':' not in str(out.relative_to(RUNS)),out)
     items,_,_=inputs(folder)
@@ -103,7 +107,20 @@ def main():
         need(sum(v for k,v in fields.items() if k.endswith('_B'))==len(data),name)
         row=dict(source=name,packet=r['packet'],archive_B=len(data),**fields,
                  body_sha256=body,archive_sha256=digest,engine_sha256=signature)
+        if decoder:
+            restored=work/'restored.CR3'
+            need(checksum(decoder)==decoder_signature, decoder)
+            subprocess.run([decoder,'unpack',arc,restored],cwd=work,check=True,stdout=subprocess.PIPE)
+            restored_stat=regular(restored)
+            restored_hash=checksum(restored)
+            need(restored.read_bytes()==source==p.read_bytes() and
+                 restored_hash==item['source_sha256'] and checksum(arc)==digest and
+                 file_times(restored)==file_times(p) and
+                 all(item[k]==v for k,v in file_times(restored).items()), name)
+            row.update(decoder_sha256=decoder_signature,restored_sha256=restored_hash,cmp='PASS',times='PASS')
         save(out/(name+'.json'),row)
+        if decoder:
+            remove_copy(restored,work,restored_stat,restored_hash)
         remove_copy(arc,work,st,digest)
         work.rmdir()
         rows.append(row)
