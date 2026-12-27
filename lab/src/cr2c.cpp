@@ -501,6 +501,7 @@ void writefile(const fs::path &p, const ByteVec &b) {
 #include <cmath>
 #include "fuji_coding.hpp"
 #include "camera08.hpp"
+#include "cr3.hpp"
 #include "rawarc.hpp"
 #include "proof.hpp"
 int run(const std::vector<fs::path> &args) {

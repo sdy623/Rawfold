@@ -1276,7 +1276,7 @@ class Studio(QWidget):
             layout.addWidget(label(tr('原片与备份'),'title'))
             for info in (tr('归档是可预览的 JPEG，尾部存有还原 RAW 和 XMP 所需的数据。能看到照片，不代表原片仍然完整。'),
                          tr('请保留原片和独立备份。不要旋转、重新保存或直接写标签到归档；评分请用图库或 XMP 边车。'),
-                         tr('对受支持的 CR2、ARW、NEF、RAF 使用专用编码。其他格式保留机内 JPEG，体积不保证减小。新归档保存基本时间及属性，不含权限和其他数据流。请保留本版解码器。')):
+                         tr('对受支持的 CR2、CR3、ARW、NEF、RAF 使用专用编码。其他格式保留机内 JPEG，体积不保证减小。新归档保存基本时间及属性，不含权限和其他数据流。请保留本版解码器。')):
                 para=label(info,'plain');para.setWordWrap(True);layout.addWidget(para)
             layout.addWidget(btn(tr('知道了'),dialog.accept,style='primary'))
             dialog.exec();dialog.deleteLater()
@@ -1744,10 +1744,10 @@ class Studio(QWidget):
             formats=Counter(self.paths[i].suffix[1:].upper() for i in ready)
             kinds=dict.fromkeys(self.paths[i].suffix[1:].upper() for i in checked) if k else formats
             self.batchTypes=' / '.join(kinds) if len(kinds)<=3 else tr('{0} 种格式').format(len(kinds))
-            other=n-sum(formats.get(key,0) for key in ('CR2','NEF','ARW','RAF'))
-            self.batchHint.setVisible(bool(other))
+            other=n-sum(formats.get(key,0) for key in ('CR2','CR3','NEF','ARW','RAF'))
             cr3=formats.get('CR3',0)
-            self.batchHint.setText(tr('{0} 份 CR3 使用通用封装，空间收益有限。没有合适机内 JPEG 时将跳过。').format(cr3) if cr3 and cr3==other else
+            self.batchHint.setVisible(bool(other or cr3))
+            self.batchHint.setText(tr('{0} 份 CR3 将尝试专用压缩。缺少合适机内 JPEG 的文件将跳过。').format(cr3) if cr3 and not other else
                                    tr('{0} 份文件使用通用封装，不保证缩小。').format(other))
             self.choices.setVisible(not self.paths or n>other)
             self.queue_metrics(n,size,xmp,k)

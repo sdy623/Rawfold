@@ -56,6 +56,7 @@ inline FujiData pattern(const Strip&s,const ByteVec&b){
   }
   throw std::runtime_error("No X-Trans pattern tag");
 }
+inline ByteVec encodePixels(Pixels& a,SensorLayout& l,bool deep);
 inline ByteVec encode(const Strip&s,const ByteVec&b,ByteVec&extra,bool deep){
   Pixels a;SensorLayout l;l.networks=true;l.width=s.w;l.height=s.h;
   if(s.fmt==XT16 || s.fmt==XT_RICE){
@@ -76,6 +77,9 @@ inline ByteVec encode(const Strip&s,const ByteVec&b,ByteVec&extra,bool deep){
       U v=rd(b,s.pos+2*i,2);if(s.big)v=__builtin_bswap16(v);check(v<16384);a[i]=Pixel(v);
     }
   }
+  return encodePixels(a,l,deep);
+}
+inline ByteVec encodePixels(Pixels& a,SensorLayout& l,bool deep){
   flz::detail::align_layout(std::span<const uint16_t>(a),l);
   ByteVec payload;
   put(payload,U(l.width));put(payload,l.green_diagonal,1);
@@ -91,8 +95,9 @@ inline ByteVec encode(const Strip&s,const ByteVec&b,ByteVec&extra,bool deep){
   for(U i=0;i<bands;i+=step){put(payload,parts[i].size());add(payload,parts[i]);}
   return payload;
 }
-inline ByteVec decode(const Strip&s,const ByteVec&b,size_t p,const ByteVec&extra,bool deep){
-  SensorLayout l;l.networks=true;l.height=s.h;l.width=rd(b,p);p+=4;
+inline Pixels decodePixels(const Strip&s,const ByteVec&b,size_t p,size_t stop,bool deep,SensorLayout& l){
+  check(p<=stop && stop<=b.size() && stop-p>=5);
+  l.networks=true;l.height=s.h;l.width=rd(b,p);p+=4;
   check(l.width==s.w || (s.fmt==XT_RICE && l.width==descriptor(s).header.rounded_width));
   check(l.width*l.height<=55000000 && s.fmt!=ARW2);
   check(p<b.size() && b[p]<=1);l.green_diagonal=b[p++]!=0;
@@ -108,7 +113,7 @@ inline ByteVec decode(const Strip&s,const ByteVec&b,size_t p,const ByteVec&extra
   for(U i=0;i<bands;i+=step){
     U n=rd(b,p);p+=4;offset[i]=p;p+=n;check(n>=8 && p<=b.size());end[i]=p;
   }
-  check(p==b.size());
+  check(p==stop);
   Pixels a(l.width*l.height);
   neural::parallel([&](U i){
     if(i%step)return;
@@ -116,6 +121,11 @@ inline ByteVec decode(const Strip&s,const ByteVec&b,size_t p,const ByteVec&extra
     check(code(r,l,a.data(),y,boundary(i+step,l)-y,deep));
     r.validateBlock();check(r.p==r.end);
   });
+  return a;
+}
+inline ByteVec decode(const Strip&s,const ByteVec&b,size_t p,const ByteVec&extra,bool deep){
+  SensorLayout l;
+  auto a=decodePixels(s,b,p,b.size(),deep,l);
   if(s.fmt==NEF14)return repackNef(s,a,extra);
   ByteVec out;
   if(s.fmt==XT_RICE){

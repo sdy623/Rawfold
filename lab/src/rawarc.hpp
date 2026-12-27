@@ -183,6 +183,20 @@ struct Entry {
     append(out,b,offset,prefix);
     append(rest,b,0,offset);
     append(rest,b,offset+prefix,b.size()-offset-prefix);
+    if(type(name)=="CR3"){
+      auto baseline=std::async(std::launch::async,deflateBytes,std::cref(rest));
+      ByteVec packet;
+      try {
+        packet=cr3::encode(b,offset,prefix,strong);
+      } catch(const std::runtime_error &err) {
+        std::cout<<"FALLBACK "<<err.what()<<std::endl;
+      }
+      auto zip=baseline.get();
+      kind=zip.size()<rest.size()?1:2;
+      if(!packet.empty() && packet.size()<std::min(zip.size(),rest.size()))kind=3;
+      add(out,kind==3?packet:kind==1?zip:rest);
+      return out;
+    }
     if(type(name)=="ARW" || type(name)=="NEF" || type(name)=="RAF"){
       try{
         auto coded=camera08::compress(b,type(name),offset,prefix,strong,longFuji);
@@ -200,6 +214,10 @@ struct Entry {
   }
   ByteVec expand(const ByteVec &b) const {
     if(!kind)return restore(b);
+    if(kind==3 && cr3::packet(rd(b,prefix))){
+      check(type(name)=="CR3");
+      return cr3::decode(b,prefix,offset,original);
+    }
     ByteVec rest;
     if(kind==3)rest=camera08::expand(b,prefix,offset,original);
     else if(kind==1)rest=inflateBytes(b,prefix,b.size()-prefix,original-prefix);
