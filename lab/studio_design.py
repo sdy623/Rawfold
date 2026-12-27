@@ -396,7 +396,7 @@ class StatusDelegate(QStyledItemDelegate):
         if opt.rect.width()>=210:return
         text=opt.text.split('   ',1)[0]
         if text.startswith(tr('逐字节匹配 · ')):text=tr('匹配  ')+text.partition(' · ')[2]
-        opt.text=(text.replace(tr('无可用机内 JPEG，'),tr('无预览 · '))
+        opt.text=(text.replace(tr('无可用机内预览，'),tr('无预览 · '))
                       .replace(tr('同名文件已存在，'),tr('同名 · '))
                       .replace(tr('已还原 · 时间与属性一致'),tr('还原与时间一致')))
         opt.textElideMode=Qt.ElideRight

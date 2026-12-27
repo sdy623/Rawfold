@@ -3,13 +3,16 @@ if __package__:
     from .studio_i18n import tr
 else:
     from studio_i18n import tr
-import os,struct,subprocess
+import os,struct,subprocess,tempfile
+from pathlib import Path
 from functools import lru_cache
 if __package__:
-    from .raw_record import is_raw
+    from .raw_record import is_raw,read_record
+    from .studio_heic import LIMIT,decode_heic
     from .studio_design import mark, capsule, AMBER
 else:
-    from raw_record import is_raw
+    from raw_record import is_raw,read_record
+    from studio_heic import LIMIT,decode_heic
     from studio_design import mark, capsule, AMBER
 from PySide6.QtCore import (QBuffer,QIODevice,QRect,QVariantAnimation,QEasingCurve,Qt,
                             QRectF,QPropertyAnimation)
@@ -129,19 +132,32 @@ def embedded(exe,path,mtime,size):
     r=subprocess.run([exe,'embedded',path],timeout=20,capture_output=True,
                      creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
     if r.returncode:
-        if b'No suitable embedded' in r.stderr:raise ValueError(tr('没有可用的机内 JPEG'))
+        if b'No suitable embedded' in r.stderr:raise ValueError(tr('没有可用的机内预览'))
         raise ValueError(tr('当前文件预览不可读'))
-    offset,length,width,height=map(int,r.stdout.split())
-    if not (0<offset<offset+length<=size and length<=96*1024**2 and 0<width*height<=64000000):raise ValueError()
+    parts=r.stdout.split()
+    offset,length,width,height=map(int,parts[:4])
+    if not (0<length<=LIMIT and width>0 and height>0 and width*height<=64000000):raise ValueError()
+    if parts[4:]==[b'HEIC'] and offset==0 and path.suffix.lower()=='.cr3':
+        return offset,length
+    if len(parts)!=4 or not 0<offset<offset+length<=size:raise ValueError()
     return offset,length
+
+def _extract_heic(exe,file,n):
+    # HEVC tiles in a CR3 do not form a stand-alone image byte range.
+    with tempfile.TemporaryDirectory() as tmp:
+        out=Path(tmp)/'camera.heic'
+        r=subprocess.run([exe,'embedded-heic',file,out],timeout=20,capture_output=True,
+                         creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+        if r.returncode or out.stat().st_size!=n:raise ValueError()
+        with out.open('rb') as f:return f.read(n)
 
 def preview(file,box,exe=None):
     image,dims=image_data(file,box,exe)
     return QPixmap.fromImage(image),dims
 
 def image_data(file,box,exe=None):
-    # Only read IFD0 and the bounded original JPEG strip. Never decode RAW
-    # in the GUI and never save to the source's directory for a preview.
+    # Only read bounded camera previews. Never decode RAW in the GUI and
+    # never save to the source's directory for a preview.
     rotation=1
     if file.suffix.lower()=='.cr2':
         with file.open('rb') as f:
@@ -161,13 +177,21 @@ def image_data(file,box,exe=None):
     elif is_raw(file):
         st=file.stat()
         if not exe or st.st_size>96*1024**2:raise ValueError()
-        try:at,n=embedded(exe,file,st.st_mtime_ns,st.st_size)
+        try:
+            at,n=embedded(exe,file,st.st_mtime_ns,st.st_size)
+            if at==0:return decode_heic(_extract_heic(exe,file,n),box)
         except subprocess.TimeoutExpired:raise ValueError(tr('读取预览超时'))
         with file.open('rb') as f:
             f.seek(at)
             buffer=QBuffer();buffer.setData(f.read(n));buffer.open(QIODevice.ReadOnly)
         reader=QImageReader(buffer,b'jpeg');reader.setAutoTransform(True)
         if box is not None and reader.transformation().value & 4:box=box.transposed()
+    elif file.suffix.lower()=='.heic':
+        rec=read_record(file)
+        if not rec or rec['kind']!=3 or not 0<rec['prefix_B']<=LIMIT:raise ValueError()
+        with file.open('rb') as f:data=f.read(rec['prefix_B'])
+        if len(data)!=rec['prefix_B']:raise ValueError()
+        return decode_heic(data,box)
     else:
         reader=QImageReader(str(file),b'jpeg')
         reader.setAutoTransform(True)

@@ -9,7 +9,9 @@ inline const char* label(U fmt) {
     case 7:return "CR3-CRX-rANS";
     case 8:return "CR3-wavelet-rANS";
     case 9:return "CR3-guided-rANS";
+    case 10:return "CR3-JPEG-wavelet";
     case 23:return "CR3-CRX-NN";
+    case 24:return "CR3-JPEG-NN";
     case SONY16+16:return "ARW-Bayer-NN";
     case NIKON16+16:return "NEF-Bayer-NN";
     case NEF14+16:return "NEF-Huffman-NN";

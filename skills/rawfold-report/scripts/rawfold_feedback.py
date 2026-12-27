@@ -13,7 +13,8 @@ TYPES = {'CR2','CR3','ARW','NEF','RAF','ORF','RW2','DNG','PEF','SRW','NRW'}
 CODECS = {'CR2','ARW Bayer','ARW2 Block','NEF Bayer','NEF Huffman','RAF X-Trans',
           'RAF Rice','ARW Bayer NN','NEF Bayer NN','NEF Huffman NN','RAF X-Trans NN',
           'RAF IS NN','RAF IS Cal','RAW · Deflate','RAW · Store',
-          'CR3 CRX rANS','CR3 CRX NN','CR3 Wavelet rANS','CR3 Guided rANS'}
+          'CR3 CRX rANS','CR3 CRX NN','CR3 Wavelet rANS','CR3 Guided rANS',
+          'CR3-JPEG-wavelet','CR3-JPEG-NN'}
 PRESETS = {'pack-refine':'High','pack-balanced':'Standard','pack':'Fast','pack-nn':'NN',
            'pack-max':'Max','pack-swift':'Swift'}
 SHA = re.compile('[0-9a-fA-F]{64}')
@@ -99,7 +100,7 @@ def render(receipt):
              f'App: {identity}  ', f'Preset: {preset}  ',
              f'Batch: {n} · Matched: {total.count} · Excluded / unverified: {n-total.count}', '',
              f'**Savings: {total.savings}** · Grew: {total.growth} · Saved ≤20%: {total.below}', '',
-             'Savings use total RAW + XMP input and complete archives, including the JPEG preview.',
+             'Savings use total RAW + XMP input and complete archives, including the camera preview.',
              'Counts come from the batch receipt, not a new verification. 20% is a reference, not a guarantee.','']
     if groups:
         lines.extend(['| RAW | Codec | Files | RAW B | XMP B | Archive B | Saved | Grew | ≤20% |',

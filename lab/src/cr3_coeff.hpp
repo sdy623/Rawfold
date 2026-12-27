@@ -1,12 +1,12 @@
 #pragma once
-// A separate entropy model for wavelet-domain CRX. It never sees a rendered
-// image. Each packet restarts at a subband boundary; rANS traces are bounded.
+// Wavelet-domain CRX. Each packet restarts at a subband boundary; rANS traces
+// are bounded. The optional JPEG model is not part of the legacy ID 8/9 path.
+#include <type_traits>
 namespace cr3 {
 struct Counts {
   U ones=1,total=2;
-  template<class C> U bit(C& io,U v) {
-    const U p=(ones*4096+total/2)/total;
-    U b=io.bit(v,p);
+  U probability() const {return (ones*4096+total/2)/total;}
+  U observe(U b) {
     ones+=b;
     if(++total>=1024) {
       U zeros=(total-ones+1)/2;
@@ -15,6 +15,7 @@ struct Counts {
     }
     return b;
   }
+  template<class C> U bit(C& io,U v) {return observe(io.bit(v,probability()));}
 };
 inline U energy(U v) {
   int n=std::max(0,bits(v)-3);
@@ -26,8 +27,8 @@ inline int side(int v) {return (v>0)-(v<0);}
 // on recent prediction errors. Details are centred on zero, with long quiet
 // patches interspersed with high activity. Code significance, log magnitude,
 // mantissa and polarity separately, adapted to local energy and direction.
-template<class C> void coefficients(C& io,std::vector<int32_t>& a,U w,U h,bool ll,
-                                    const int32_t* guide=nullptr) {
+template<class C,class Hint=void> void coefficients(C& io,std::vector<int32_t>& a,U w,U h,bool ll,
+                                    const int32_t* guide=nullptr,Hint* hint=nullptr) {
   Counts length[64][4][22], mantissa[16][22][3], polarity[27][3][4];
   std::vector<U> last(w+2);
   for(U y=0;y<h;y++) {
@@ -58,7 +59,15 @@ template<class C> void coefficients(C& io,std::vector<int32_t>& a,U w,U h,bool l
       const U scale=energy(spatial+(support>>1));
       int err=C::kEncodes?row[x]-pred:0;
       U value=U(std::abs(err)),n=0;
-      while(n<21 && length[scale][relative][n].bit(io,value>=(1u<<n)))++n;
+      if constexpr(!std::is_void_v<Hint>)hint->sample(x,y);
+      while(n<21) {
+        auto& count=length[scale][relative][n];
+        U v=value>=(1u<<n);
+        if constexpr(std::is_void_v<Hint>)v=count.bit(io,v);
+        else v=hint->length(io,count,v,scale,relative,n);
+        if(!v)break;
+        ++n;
+      }
       U mag=0;
       if(n) {
         mag=1;
@@ -69,7 +78,11 @@ template<class C> void coefficients(C& io,std::vector<int32_t>& a,U w,U h,bool l
           mag=2*mag+b;
         }
         U context=13+9*direction+3*side(l)+side(t);
-        U negative=polarity[context][(n>1)+(n>3)][strength].bit(io,err<0);
+        U bucket=(n>1)+(n>3);
+        auto& count=polarity[context][bucket][strength];
+        U negative=err<0;
+        if constexpr(std::is_void_v<Hint>)negative=count.bit(io,negative);
+        else negative=hint->sign(io,count,negative,context,bucket,strength);
         err=negative?-int(mag):int(mag);
       }
       if constexpr(!C::kEncodes) {

@@ -22,6 +22,37 @@ constexpr int basis[8][8]={
   {1448,-1703,784,400,-1448,2009,-1892,1138},
   {1448,-2009,1892,-1703,1448,-1138,784,-400}
 };
+// One 8x8 guide block, not the gallery decoder. Preserve both rounding
+// stages exactly. Reflection of a basis row negates only the odd terms.
+inline void idct(const int* coefficients,const uint8_t* quant,uint8_t* p,int stride) {
+  int z[64],t[64];
+  for(int k=0;k<64;k++)z[zigzag[k]]=coefficients[k]*quant[k];
+  for(int r=0;r<8;r++) {
+    auto a=z+8*r;
+    if(!(a[1]|a[2]|a[3]|a[4]|a[5]|a[6]|a[7])) {
+      std::fill_n(t+8*r,8,int((int64_t(basis[0][0])*a[0]+128)>>8));
+      continue;
+    }
+    for(int x=0;x<4;x++) {
+      int64_t even=128,odd=0;
+      for(int k=0;k<8;k+=2) {
+        even+=int64_t(basis[x][k])*a[k];
+        odd+=int64_t(basis[x][k+1])*a[k+1];
+      }
+      t[8*r+x]=int((even+odd)>>8);
+      t[8*r+7-x]=int((even-odd)>>8);
+    }
+  }
+  for(int r=0;r<4;r++) for(int x=0;x<8;x++) {
+    int64_t even=32768,odd=0;
+    for(int k=0;k<8;k+=2) {
+      even+=int64_t(basis[r][k])*t[8*k+x];
+      odd+=int64_t(basis[r][k+1])*t[8*(k+1)+x];
+    }
+    p[r*stride+x]=uint8_t(std::clamp<int64_t>(128+((even+odd)>>16),0,255));
+    p[(7-r)*stride+x]=uint8_t(std::clamp<int64_t>(128+((even-odd)>>16),0,255));
+  }
+}
 struct Image {
   ByteVec y,cb,cr;
   explicit Image(const ByteVec &jpg,bool color=false):y(w*h),cb(color?w*h/2:0),cr(cb.size()) {
@@ -31,20 +62,9 @@ struct Image {
       if(i>=2 && !color)return;
       int c=i<2?0:i-1;
       v[0]=dc[c]+=v[0];check(std::abs(dc[c])<=2048);
-      int z[64]{},t[64];
-      for(int k=0;k<64;k++)z[zigzag[k]]=v[k]*jpg[(c?72:7)+k];
       int stride=c?w/2:w;
       auto p=(c==0?y:c==1?cb:cr).data()+(m/360)*8*stride+(m%360)*(c?8:16)+(i==1?8:0);
-      for(int r=0;r<8;r++) for(int x=0;x<8;x++) {
-        int64_t s=0;
-        for(int k=0;k<8;k++)s+=int64_t(basis[x][k])*z[8*r+k];
-        t[8*r+x]=int((s+128)>>8);
-      }
-      for(int r=0;r<8;r++) for(int x=0;x<8;x++) {
-        int64_t s=0;
-        for(int k=0;k<8;k++)s+=int64_t(basis[r][k])*t[8*k+x];
-        p[r*stride+x]=uint8_t(std::clamp<int64_t>(128+((s+32768)>>16),0,255));
-      }
+      idct(v,jpg.data()+(c?72:7),p,stride);
     });
   }
   std::vector<rgb::Sums> sums() const {

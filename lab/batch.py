@@ -97,6 +97,17 @@ class Scan(QThread):
 class Ready(QObject):
     result=Signal(int,int,object,str)
     checked=Signal(int,object)
+    full=Signal(int,object,object)
+
+class FullPreview(QRunnable):
+    """HEVC can be slow in software. Decode the primary frame off the UI thread."""
+    def __init__(self,path,epoch,ready,engine):
+        super().__init__()
+        self.path=path;self.epoch=epoch;self.ready=ready;self.engine=engine
+    def run(self):
+        try:result=image_data(self.path,None,self.engine)
+        except Exception as error:result=(None,type(error))
+        self.ready.full.emit(self.epoch,self.path,result)
 
 class Preflight(QRunnable):
     def __init__(self,paths,subdirs,folder,mode,epoch,ready,*,check_targets):
@@ -160,5 +171,5 @@ class Thumbnail(QRunnable):
         try:img=image_data(self.path,QSize(480,320),self.engine)[0]
         except Exception as exc:
             img=None
-            if str(exc)==tr('没有可用的机内 JPEG'):reason=tr('无可用机内 JPEG，将跳过')
+            if str(exc)==tr('没有可用的机内预览'):reason=tr('无可用机内预览，将跳过')
         self.ready.result.emit(self.epoch,self.index,img,reason)

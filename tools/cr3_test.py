@@ -1,4 +1,4 @@
-r"""Windows CR3 packet regression, using only copies of the locked EOS R sample.
+r"""Windows CR3 packet regression, using only copies of the locked EOS R/R8 samples.
 
 python -B tools/cr3_test.py --baseline BUILD17.exe --exe NEW.exe \
     --samples samples/canon10 --out runs/Cr3Guard
@@ -24,12 +24,15 @@ def main():
         parser.add_argument('--'+name, type=Path, required=True)
     parser.add_argument('--mode', choices=('archive-balanced', 'archive'), default='archive-balanced')
     parser.add_argument('--craw', action='store_true', help='Exercise the C-RAW wavelet packet')
+    parser.add_argument('--heic', action='store_true', help='EOS R8 HEVC tiles and default output names')
+    parser.add_argument('--prior', type=Path, help='Earlier CRX binary for a backwards-compatibility test')
     parser.add_argument('--decoder', type=Path, help='Optionally restore with a different ISA build')
     args = parser.parse_args()
     old, new = (p.resolve(strict=True) for p in (args.baseline, args.exe))
     decoder = args.decoder.resolve(strict=True) if args.decoder else new
     need(os.name == 'nt' and checksum(old) != checksum(new), 'Use Build 17 and a new Windows CLI')
-    source = args.samples.resolve(strict=True) / ('RPU4543.CR3' if args.craw else 'RPU4515.CR3')
+    pair = ('RPU6585.CR3','RPU6587.CR3') if args.heic else ('RPU4515.CR3','RPU4543.CR3')
+    source = args.samples.resolve(strict=True) / pair[args.craw]
     expected = next(r['sha256'] for r in sources() if r['name'] == source.name)
     need(source.resolve(strict=True) == source and checksum(source) == expected, source)
     initial = file_times(source)
@@ -59,7 +62,8 @@ def main():
         return p
 
     def run(exe, command, src, dst, reject=False):
-        result = subprocess.run([exe, command, src, dst], cwd=dst.parent, capture_output=True)
+        result = subprocess.run([exe, command, src, *([dst] if dst else [])],
+                                cwd=dst.parent if dst else work, capture_output=True)
         error = result.stderr.decode(errors='replace').strip()
         if reject:
             need(result.returncode == 1 and error.startswith('Error: ') and not list(dst.parent.iterdir()),
@@ -75,15 +79,15 @@ def main():
 
     raw = source.read_bytes()
     shot = shooting_info(source)
-    need(shot.camera == 'Canon EOS R' and all(shot), shot)
+    need(shot.camera == ('Canon EOS R8' if args.heic else 'Canon EOS R') and all(shot), shot)
     results['exif'] = shot._asdict()
     src = write('input.CR3', raw, 32)
     write('input.xmp', b'\xef\xbb\xbf<?xpacket begin=" "?>\n' + '评级'.encode()*500, 0x2002)
     write('input.CR3.xmp', b'\xff\xfeX\x00M\x00P\x00\x00\x01\xff', 32)
 
     def roundtrip(exe, case, original, sensor):
-        arc = work/(case+'.RAWARC.JPG')
-        log = run(exe, args.mode, original, arc)
+        arc = work/('input.CR3.RAWARC.HEIC' if args.heic else case+'.RAWARC.JPG')
+        log = run(exe, args.mode, original, None if args.heic else arc)
         register(arc)
         rec = read_record(arc)
         need(rec and (rec['kind'] == 3 if sensor else rec['kind'] in (1, 2)), (case, log, rec))
@@ -92,13 +96,28 @@ def main():
             strong = args.mode == 'archive'
             expected_codec = (('CR3 Guided rANS' if strong else 'CR3 Wavelet rANS') if args.craw
                               else ('CR3 CRX NN' if strong else 'CR3 CRX rANS'))
+            if strong and not args.heic and case=='sensor':
+                expected_codec = 'CR3-JPEG-wavelet' if args.craw else 'CR3-JPEG-NN'
             need(rec['codec'] == expected_codec, rec['codec'])
         need(shooting_info(arc) == shot, (case, shooting_info(arc)))
         with arc.open('rb') as f:
-            jpeg = f.read(rec['prefix_B'])
+            prefix = f.read(rec['prefix_B'])
         off = rec['offset']
-        need(jpeg == raw[off:off+len(jpeg)] and jpeg.startswith(b'\xff\xd8') and
-             jpeg.endswith(b'\xff\xd9'), 'Camera JPEG changed')
+        if args.heic:
+            from lab.raw_record import target_name
+            need(arc.name == target_name(original,'pack') and prefix[4:12]==b'ftypheix', arc)
+            need(run(new,'embedded',original,None)==f'0 {len(prefix)} 6000 4000 HEIC', original)
+            extracted = work/'original.HEIC'
+            exported = work/target_name(arc,'preview')
+            run(new,'embedded-heic',original,extracted)
+            run(decoder,'preview',arc,None)
+            for p in (extracted,exported):
+                register(p)
+                need(p.read_bytes()==prefix, p)
+            need('OK verify' in run(decoder,'verify',arc,None), arc)
+        else:
+            need(prefix == raw[off:off+len(prefix)] and prefix.startswith(b'\xff\xd8') and
+                 prefix.endswith(b'\xff\xd9'), 'Camera JPEG changed')
         count = 2 if original == src else 0
         need(len(rec['sidecars']) == count and rec['version'] == (2 if count else 1),
              'Unexpected XMP count or RARC version')
@@ -118,11 +137,16 @@ def main():
             files.append(dict(name=before.name, sha256=copies[after][1], **times))
         need(shooting_info(restored) == shot and len(list(restored.parent.iterdir())) == 1+count, case)
         results['checks'][case] = dict(codec=rec['codec'], files=files, cmp='PASS',
-                                      camera_JPEG_SHA256=sha(jpeg), archive_B=arc.stat().st_size)
+                                      prefix_sha256=sha(prefix), archive_B=arc.stat().st_size)
         print(case, rec['codec'], 'PASS', flush=True)
         return arc, rec
 
-    roundtrip(old, 'legacy', src, False)
+    if not args.heic:
+        roundtrip(old, 'legacy', src, False)
+        if args.prior:
+            prior=args.prior.resolve(strict=True)
+            results['prior_SHA256']=checksum(prior)
+            roundtrip(prior, 'previous_crx', src, True)
     arc, rec = roundtrip(new, 'sensor', src, True)
     results['checks']['old_refused'] = unpack(arc, 'old_refused', True, old)
 
@@ -133,20 +157,30 @@ def main():
     need(d >= 16 and prefix+32+z+d < len(bad)-rec['record_B'], 'Missing band directory')
     struct.pack_into('<I', bad, prefix+32+z, 0xffffffff)
     bad[-32:] = hashlib.sha256(memoryview(bad)[:-32]).digest()
-    broken = write('corrupt.RAWARC.JPG', bad)
+    broken = write('corrupt.RAWARC'+arc.suffix, bad)
     err = unpack(broken, 'directory_refused', True)
     need('Malformed or damaged data' in err, err)
     results['checks']['directory_refused'] = err
 
-    # Unknown major version on the main CMP1 sample must preserve the bytes,
-    # not silently reinterpret this CR3 or skip individual sensor planes.
-    changed = bytearray(raw)
-    need(changed.count(b'CMP1') == 2, 'Unexpected test fixture')
-    pos = changed.rindex(b'CMP1') + 8
-    need(changed[pos:pos+2] == b'\x01\x00', 'Unexpected CMP1 version')
-    changed[pos] = 0x7f
-    fallback = write('unsupported.CR3', changed, 32)
-    roundtrip(new, 'fallback', fallback, False)
+    if args.heic:
+        # A valid outer digest must not excuse a modified HEIF item table.
+        bad = bytearray(arc.read_bytes())
+        pos = bad.index(b'iloc',0,prefix)
+        bad[pos+23] ^= 1
+        bad[-32:] = hashlib.sha256(memoryview(bad)[:-32]).digest()
+        broken = write('damaged.RAWARC.HEIC',bad)
+        err = unpack(broken, 'metadata_refused', True)
+        need('HEIC metadata or preview track mismatch' in err, err)
+        results['checks']['metadata_refused'] = err
+    else:
+        # Unknown major version on the main CMP1 sample must preserve the bytes.
+        changed = bytearray(raw)
+        need(changed.count(b'CMP1') == 2, 'Unexpected test fixture')
+        pos = changed.rindex(b'CMP1') + 8
+        need(changed[pos:pos+2] == b'\x01\x00', 'Unexpected CMP1 version')
+        changed[pos] = 0x7f
+        fallback = write('unsupported.CR3', changed, 32)
+        roundtrip(new, 'fallback', fallback, False)
 
     need(checksum(source) == expected and file_times(source) == initial, 'Source changed')
     need(not list(work.rglob('.cr2c-*')), 'Staging directory leaked')

@@ -170,13 +170,28 @@ struct Entry {
     b.resize(p-n);
     if(extended){sides=openSides(b);extension=U(p-n-b.size());}
     else check(!(stamp.attrs&~33u));
-    check(prefix>=4 && prefix<=b.size() && rd(b,0,2)==0xd8ff && rd(b,prefix-2,2)==0xd9ff);
+    check(prefix>=4 && prefix<=b.size());
+    if(cr3preview::isHeic(b)) {
+      check(kind==3 && type(name)=="CR3" && offset>0 && cr3::packet(rd(b,prefix)));
+      auto media=cr3preview::original(std::span<const uint8_t>(b).first(prefix));
+      check(!media.empty() && Tick(offset)+media.size()<=original);
+      return;
+    }
+    check(rd(b,0,2)==0xd8ff && rd(b,prefix-2,2)==0xd9ff);
     if(!kind) {
       auto h=info(b);
       check(h.orig==original && h.app+h.jlen==prefix && !offset);
     } else check(offset>0 && Tick(offset)+prefix<=original && prefix<b.size());
   }
   ByteVec generic(const ByteVec &b,bool strong,bool longFuji) {
+    if(type(name)=="CR3") {
+      if(auto hdr=cr3preview::extract(b)) {
+        prefix=U(hdr->prefix.size());offset=hdr->offset;kind=3;
+        auto out=std::move(hdr->prefix);
+        add(out,cr3::encode(b,offset,hdr->length,strong,false));
+        return out;
+      }
+    }
     auto jpg=largest(b,type(name));
     prefix=jpg.size;offset=jpg.pos;
     ByteVec out,rest;

@@ -4,11 +4,12 @@ if __package__:
 else:
     from studio_i18n import tr
 import os,struct
+from functools import lru_cache
 from pathlib import Path
 from datetime import datetime,timezone
 
 TYPES=('.cr2','.cr3','.nef','.arw','.raf','.rw2','.dng','.orf','.pef','.srw','.nrw')
-ARCHIVES=('.cr2c.jpg','.rawarc.jpg')
+ARCHIVES=('.cr2c.jpg','.rawarc.jpg','.rawarc.heic')
 FIXED=struct.Struct('<6I3Q32s8s32s')
 ATTR_MASK=0x2023
 XMP=struct.Struct('<IIQQQIII32s')
@@ -26,6 +27,62 @@ def is_raw(path):
     return path.suffix.lower() in TYPES
 def is_archive(path):
     return path.name.lower().endswith(ARCHIVES)
+
+def _boxes(data,name):
+    """Yield matching bounded BMFF payloads. Never search inside image bytes."""
+    while len(data)>=8:
+        n,kind=struct.unpack_from('>I4s',data)
+        header=8
+        if n==1:
+            if len(data)<16:return
+            n=struct.unpack_from('>Q',data,8)[0]
+            header=16
+        if not n:n=len(data)
+        if not header<=n<=len(data):return
+        if kind==name:yield data[header:n]
+        data=data[n:]
+
+@lru_cache(maxsize=2048)
+def _cr3_heic(path,mtime,size):
+    # Naming hint only. The native encoder checks the HEVC grid and tiles;
+    # the desktop checks the staged prefix again before publishing the file.
+    with path.open('rb') as f:
+        if f.read(12)[4:]!=b'ftypcrx ':return False
+        pos=0
+        for _ in range(64):
+            if pos+8>size:return False
+            f.seek(pos)
+            box=f.read(16)
+            if len(box)<8:return False
+            n,kind=struct.unpack_from('>I4s',box)
+            header=8
+            if n==1:
+                if len(box)<16:return False
+                n=struct.unpack_from('>Q',box,8)[0]
+                header=16
+            if not header<=n<=size-pos:return False
+            if kind==b'moov':
+                if n>4<<20:return False
+                f.seek(pos+header)
+                movie=memoryview(f.read(n-header))
+                for track in _boxes(movie,b'trak'):
+                    stream=track
+                    for tag in (b'mdia',b'minf',b'stbl',b'stsd'):
+                        stream=next(_boxes(stream,tag),b'')
+                    if stream[:8]!=b'\0\0\0\0\0\0\0\1':continue
+                    entry=next(_boxes(stream[8:],b'CRAW'),b'')
+                    if entry[78:80]==b'\0\4' and next(_boxes(entry[82:],b'HEVC'),None):
+                        return True
+                return False
+            pos+=n
+    return False
+
+def heic_preview(path):
+    if path.suffix.lower()=='.cr3':
+        st=path.stat()
+        return _cr3_heic(path,st.st_mtime_ns,st.st_size)
+    return path.suffix.lower()=='.heic'
+
 def read_record(path):
     """Read a bounded trailer; never trust embedded names to choose paths."""
     with path.open('rb') as f:
@@ -68,7 +125,7 @@ def read_record(path):
                    6:'RAF Rice',17:'ARW Bayer NN',19:'NEF Bayer NN',20:'NEF Huffman NN',
                    21:'RAF X-Trans NN',22:'RAF IS NN',54:'RAF IS Cal',
                    7:'CR3 CRX rANS',8:'CR3 Wavelet rANS',9:'CR3 Guided rANS',
-                   23:'CR3 CRX NN'}.get(code,'Unknown')
+                   10:'CR3-JPEG-wavelet',23:'CR3 CRX NN',24:'CR3-JPEG-NN'}.get(code,'Unknown')
         return dict(filename=name,kind=kind,codec=codec,record_B=total,source_B=raw,version=magic[4],sidecars=sides,
                     created=c,modified=m,accessed=a,attributes=attrs,offset=pos,prefix_B=prefix,
                     source_sha256=original.hex())
@@ -84,11 +141,12 @@ def display_time(t):
     return stamp.strftime('%Y-%m-%d %H:%M:%S')+f'.{frac:07} UTC'
 def target_name(p,mode):
     if mode.startswith('pack'):
+        if heic_preview(p):return p.name+'.RAWARC.HEIC'
         return p.stem+'.CR2C.JPG' if p.suffix.lower()=='.cr2' else p.name+'.RAWARC.JPG'
     if mode=='verify':return p.name
     if not is_archive(p):raise ValueError(tr('请添加归档文件'))
     base=p.name[:-len(next(s for s in ARCHIVES if p.name.lower().endswith(s)))]
-    if mode=='preview':return base+'.preview.JPG'
+    if mode=='preview':return base+('.preview.HEIC' if heic_preview(p) else '.preview.JPG')
     rec=read_record(p)
     ext=Path(rec['filename']).suffix if rec else '.CR2'
     if rec and rec['kind'] and base.lower().endswith(ext.lower()):base=base[:-len(ext)]

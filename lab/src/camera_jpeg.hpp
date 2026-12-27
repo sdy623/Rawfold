@@ -1,5 +1,6 @@
 #pragma once
 #include "codec.hpp"
+#include <queue>
 
 // Transcode only Canon's interleaved baseline 4:2:2 profile. Neither the
 // coefficient sequence (including zero runs) nor the quantizers change.
@@ -112,16 +113,25 @@ struct Output {
   }
 };
 struct Frame {
+  enum class Geometry { Canon5D3, Aligned422 };
   const ByteVec &b;
+  int width,height;
   size_t dht,dhtLen,start;
   Tables orig;
-  explicit Frame(const ByteVec &v):b(v) {
+  explicit Frame(const ByteVec &v,Geometry geometry=Geometry::Canon5D3):b(v) {
     check(v.size()>170 && be(b,0)==0xffd8 && be(b,b.size()-2)==0xffd9);
     check(be(b,2)==0xffdb && be(b,4)==132 && b[6]==0 && b[71]==1);
-    static constexpr uint8_t frame[]={255,192,0,17,8,15,0,22,128,3,1,33,0,2,17,1,3,17,1};
+    static constexpr uint8_t frame[]={255,192,0,17,8};
+    static constexpr uint8_t components[]={3,1,33,0,2,17,1,3,17,1};
     static constexpr uint8_t sos[]={255,218,0,12,3,1,0,2,17,3,17,0,63,0};
-    check(std::equal(std::begin(frame),std::end(frame),b.begin()+136),"Unsupported JPEG frame");
-    dht=136+sizeof(frame);
+    height=int(be(b,141));width=int(be(b,143));
+    // Historical 5D3 calls must not silently accept another resolution.
+    check(std::equal(std::begin(frame),std::end(frame),b.begin()+136) &&
+          std::equal(std::begin(components),std::end(components),b.begin()+145) &&
+          (geometry==Geometry::Canon5D3 ? width==5760 && height==3840 :
+           width>0 && height>0 && !(width%16) && !(height%8) && uint64_t(width)*height<=64000000),
+          "Unsupported JPEG frame");
+    dht=145+sizeof(components);
     orig.read(b,dht,true);
     dhtLen=2+be(b,dht+2);
     start=dht+dhtLen+sizeof(sos);
@@ -132,7 +142,8 @@ struct Frame {
   template<bool Count,bool Inspect,class Visit>
   int walk(Tables *dest,Output *out,Visit visit) {
     Bits bits{b,start};
-    for(int m=0;m<360*480;m++) for(int i=0;i<4;i++) {
+    const int mcus=(width/16)*(height/8);
+    for(int m=0;m<mcus;m++) for(int i=0;i<4;i++) {
       int coeff[64];
       if constexpr(Inspect) std::fill_n(coeff,64,0);
       int k=0;

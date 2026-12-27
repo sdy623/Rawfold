@@ -28,8 +28,9 @@ if __package__:
     from .studio_batch import BatchView
     from . import studio_recycle as recycle
     from .studio_proof import encode,publish,digest,check_sidecars,vault_supported
-    from .raw_record import is_raw,is_archive,read_record,target_name,file_times,display_time,side_path,side_snapshot,TYPES
-    from .batch import Scan,Thumbnail,Ready,Preflight,child_dir,linked,root_name
+    from .raw_record import is_raw,is_archive,read_record,target_name,file_times,display_time,side_path,side_snapshot,TYPES,heic_preview
+    from .batch import Scan,Thumbnail,Ready,Preflight,child_dir,linked,root_name,FullPreview
+    from .studio_heic import HeicUnavailable
 else:
     from photo_exif import Shot,shooting_info
     from studio_ui import Button,Modes,fade,mark,motion_enabled,preview
@@ -38,8 +39,9 @@ else:
     from studio_batch import BatchView
     import studio_recycle as recycle
     from studio_proof import encode,publish,digest,check_sidecars,vault_supported
-    from raw_record import is_raw,is_archive,read_record,target_name,file_times,display_time,side_path,side_snapshot,TYPES
-    from batch import Scan,Thumbnail,Ready,Preflight,child_dir,linked,root_name
+    from raw_record import is_raw,is_archive,read_record,target_name,file_times,display_time,side_path,side_snapshot,TYPES,heic_preview
+    from batch import Scan,Thumbnail,Ready,Preflight,child_dir,linked,root_name,FullPreview
+    from studio_heic import HeicUnavailable
 
 HERE=Path(__file__).resolve().parent
 # The CLI skill and the desktop share the same allowlist and accounting.
@@ -65,7 +67,7 @@ def engine(bin_dir=None):
         root=BUNDLE/'bin'
     else:
         root=HERE.parent/'build'/('windows' if os.name=='nt' else 'linux')
-        for stage in ('cr3guided','raw10'):
+        for stage in ('cr3jpeg','cr3guided','raw10'):
             latest=root.parent/stage/root.name
             if (latest/name).is_file():
                 root=latest
@@ -84,11 +86,17 @@ def engine(bin_dir=None):
     return exe,'reference'
 EXE,ISA=engine()
 
+def check_preview_type(staged,target):
+    # Reject stale naming hints or renamed archives before publishing.
+    with staged.open('rb') as f:head=f.read(12)
+    if not (head[4:12]==b'ftypheix' if target.suffix.lower()=='.heic' else head.startswith(b'\xff\xd8')):
+        raise ValueError(tr('机内预览与目标格式不符，未保存。'))
+
 
 def run_one(p,mode,folder,step=lambda _:None,proof=lambda _:None,expected=None):
     raw=mode.startswith('pack')
     if raw and not is_raw(p):raise ValueError(tr('请添加相机 RAW 原片'))
-    if not raw and not is_archive(p):raise ValueError(tr('请添加 .CR2C.JPG 或 .RAWARC.JPG 归档'))
+    if not raw and not is_archive(p):raise ValueError(tr('请添加 .CR2C.JPG、.RAWARC.JPG 或 .RAWARC.HEIC 归档'))
     if linked(p.lstat()):raise ValueError(tr('跳过文件链接'))
     verify=mode=='verify'
     target=(folder or p.parent)/target_name(p,mode)
@@ -99,6 +107,7 @@ def run_one(p,mode,folder,step=lambda _:None,proof=lambda _:None,expected=None):
             if expected is not None and side_snapshot(p)!=expected:
                 raise ValueError(tr('排队期间 XMP 已改变，请重新检查'))
             record=encode(EXE,mode,p,partial,step)
+            check_preview_type(partial,target)
             if expected is not None and side_snapshot(p)!=expected:
                 raise ValueError(tr('归档期间 XMP 已改变，请保留原片和边车'))
             publish(partial,target)
@@ -118,6 +127,7 @@ def run_one(p,mode,folder,step=lambda _:None,proof=lambda _:None,expected=None):
         r=subprocess.run(args,capture_output=True,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
         if r.returncode: raise RuntimeError(r.stderr.decode(errors='replace').strip() or tr('处理失败'))
         if verify:return tr('内置摘要一致'),p
+        if mode=='preview':check_preview_type(partial,target)
         if not native:publish(partial,target)
         if mode=='preview':return tr('已导出'),target
         if metadata and os.name=='nt':
@@ -183,7 +193,7 @@ def configure_language(code):
     DETAIL={
      'verify':(tr('完整校验'),tr('还原数据并核对归档内置的 SHA-256。不需要原片，也不会另存文件。')),
      'unpack':(tr('还原原片'),tr('另存原始 RAW。新版归档同时还原创建与修改时间；旧版只恢复文件内容。')),
-     'preview':(tr('导出预览'),tr('另存全尺寸机内 JPEG，不含 RAW。请保留原归档。'))}
+     'preview':(tr('导出预览'),tr('另存全尺寸机内预览，不含 RAW。请保留原归档。'))}
 
 
 def preferred_language():
@@ -232,7 +242,7 @@ class Studio(QWidget):
         face.setHintingPreference(QFont.PreferVerticalHinting)
         self.setFont(face)
         self.setObjectName('window');self.setStyleSheet(STYLE)
-        dev = not getattr(sys,'frozen',False) and EXE.parent.parent.name=='cr3guided'
+        dev = not getattr(sys,'frozen',False) and EXE.parent.parent.name in ('cr3jpeg','cr3guided')
         self.setWindowTitle('Rawfold · CR3 dev' if dev else 'Rawfold')
         self.setWindowIcon(QIcon(mark()));self.setAcceptDrops(True)
         self.reading=False
@@ -259,6 +269,8 @@ class Studio(QWidget):
         self.thumbPool=QThreadPool(self);self.thumbPool.setMaxThreadCount(2)
         self.ready=Ready(self);self.ready.result.connect(self.thumb_ready)
         self.ready.checked.connect(self.planned)
+        self.ready.full.connect(self.full_ready)
+        self.heicPending=None;self.heicPath=None;self.heicFrame=None
         self.filteredRows=[];self.checkEpoch=0;self.sideInfo={};self.xmpCounts={};self.conflicts={};self.badPreview={};self.waitingCheck=False
         self.cache=OrderedDict();self.pending=set();self.generation=0
         self.proofs={};self.active=-1;self.phase='';self.lastReport=None;self.batchSuccess=set();self.missed=0
@@ -367,7 +379,7 @@ class Studio(QWidget):
         self.addbtn=btn(tr(' 添加文件'),self.choose,'plus','flat',tr('添加文件   Ctrl+O'),LIGHT,17)
         for b in (self.addfolder,self.addbtn):
             b.setFixedHeight(34);edit.addWidget(b)
-        self.info=btn('',self.settings,'more',tip=tr('导出 JPEG 预览、核验报告和设置'),color=LIGHT,side=20)
+        self.info=btn('',self.settings,'more',tip=tr('导出机内预览、核验报告和设置'),color=LIGHT,side=20)
         self.info.setObjectName('moreMenu');self.info.setFixedSize(36,36)
         bar.addWidget(self.info)
 
@@ -421,12 +433,13 @@ class Studio(QWidget):
         top.addSpacing(10)
         self.loupe=btn('',self.glass_view,'loupe',tip=tr('原位放大镜   P'))
         self.loupe.setCheckable(True);top.addWidget(self.loupe)
-        self.zoom=btn('100%',self.enlarge,tip=tr('以 100% 查看机内 JPEG   空格'))
+        self.zoom=btn('100%',self.enlarge,tip=tr('以 100% 查看机内预览   空格'))
         top.addWidget(self.zoom)
         self.focusbtn=btn('',self.focus_view,'expand',tip=tr('专注看图   F'))
         self.focusbtn.setCheckable(True);top.addWidget(self.focusbtn)
         self.image=Glass(self.load_full,self.enlarge)
         self.image.setAlignment(Qt.AlignCenter)
+        self.image.setWordWrap(True)
         self.image.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Ignored)
         self.image.setMinimumSize(160,122)
         self.image.setToolTip(tr('按住拖动查看原尺寸局部，双击打开 100% 预览'))
@@ -599,7 +612,7 @@ class Studio(QWidget):
         self.photoInfo=container('photoInfo');inf=box(self.photoInfo,gap=9);s.addWidget(self.photoInfo)
         inf.addWidget(line());inf.addSpacing(4)
         self.scope=Scope();inf.addWidget(self.scope)
-        self.scope.setToolTip(tr('基于机内 JPEG 的 RGB 分布，非 RAW 测光数据'))
+        self.scope.setToolTip(tr('基于机内预览的 RGB 分布，非 RAW 测光数据'))
         self.shotInfo=container('shotInfo');inf.addWidget(self.shotInfo)
         info=box(self.shotInfo,QVBoxLayout,(0,3,0,0),5)
         self.shotValues=[]
@@ -1237,7 +1250,7 @@ class Studio(QWidget):
 
     def settings(self):
         menu=QMenu(self)
-        export=menu.addAction(icon('preview',DIM),tr('导出 JPEG 预览…'));export.setData('preview')
+        export=menu.addAction(icon('preview',DIM),tr('导出机内预览…'));export.setData('preview')
         export.setEnabled(not self.scan and not self.worker)
         menu.addSeparator()
         languages=menu.addMenu('Language / 语言')
@@ -1278,7 +1291,7 @@ class Studio(QWidget):
             dialog=QDialog(self);dialog.setWindowTitle('Rawfold');dialog.setFixedWidth(434)
             layout=box(dialog,QVBoxLayout,(26,24,26,23),14)
             layout.addWidget(label(tr('原片与备份'),'title'))
-            for info in (tr('归档是可预览的 JPEG，尾部存有还原 RAW 和 XMP 所需的数据。能看到照片，不代表原片仍然完整。'),
+            for info in (tr('归档可按 JPEG 或 HEIC 预览，尾部存有还原 RAW 和 XMP 所需的数据。能看到照片，不代表原片仍然完整。'),
                          tr('请保留原片和独立备份。不要旋转、重新保存或直接写标签到归档；评分请用图库或 XMP 边车。'),
                          tr('对受支持的 CR2、CR3、ARW、NEF、RAF 使用专用编码。其他格式保留机内 JPEG，体积不保证减小。新归档保存基本时间及属性，不含权限和其他数据流。请保留本版解码器。')):
                 para=label(info,'plain');para.setWordWrap(True);layout.addWidget(para)
@@ -1322,14 +1335,14 @@ class Studio(QWidget):
             'pack':(tr('拖入原片或文件夹'),tr('无损压缩 RAW，保留 XMP 边车'),tr('逐张验证，保留原片')),
             'verify':(tr('拖入要校验的归档'),tr('检查每份归档能否完整还原'),tr('无需原片，不写入文件')),
             'unpack':(tr('拖入要还原的归档'),tr('取回原始 RAW 和随附的 XMP'),tr('另存文件，不覆盖原片')),
-            'preview':(tr('拖入归档提取预览'),tr('另存机内 JPEG，不包含 RAW'),tr('仅导出预览，原归档不变'))
+            'preview':(tr('拖入归档提取预览'),tr('另存机内预览，不包含 RAW'),tr('仅导出预览，原归档不变'))
         }[tab]
         self.dropIcon.setPixmap(glyph('import' if packing else tab,AMBER,48))
         self.dropTitle.setText(title);self.dropMessage=hint
         self.dropSafety.setText(safety)
         self.trial.setText(tr('试用示例 ') if packing else tr('打开示例归档 '))
         self.dropHint.setText(self.dropMessage)
-        self.dropTitle.setToolTip(tr('CR2 · CR3 · NEF · ARW · RAF · DNG 等') if packing else '.CR2C.JPG  /  .RAWARC.JPG')
+        self.dropTitle.setToolTip(tr('CR2 · CR3 · NEF · ARW · RAF · DNG 等') if packing else '.CR2C.JPG  /  .RAWARC.JPG  /  .RAWARC.HEIC')
         self.helpLine.clear()
         if packing:
             self.description.setText(PRESETS[mode][1])
@@ -1445,7 +1458,7 @@ class Studio(QWidget):
 
     def choose(self):
         if not self.worker and not self.scan:
-            patterns=' '.join('*'+ext for ext in TYPES)+' *.CR2C.JPG *.RAWARC.JPG'
+            patterns=' '.join('*'+ext for ext in TYPES)+' *.CR2C.JPG *.RAWARC.JPG *.RAWARC.HEIC'
             self.add(QFileDialog.getOpenFileNames(self,tr('选择多张照片或归档'),'',f'Camera RAW ({patterns})')[0])
 
     def choose_folder(self):
@@ -1527,12 +1540,12 @@ class Studio(QWidget):
         self.batchHeading.setText(tr('本次')+TABS['pack' if packing else mode] if self.jobRows is not None else tr('归档队列') if packing else tr('归档文件'))
         self.safety.setText(tr('仅检查，不改写文件') if mode=='verify' else
                             tr('保留来源目录结构，同名不覆盖') if self.batch and self.folder else tr('已有文件不会被覆盖'))
-        optimized=sum(formats.get(ext,0) for ext in ('CR2','NEF','ARW','RAF'));other=n-optimized
+        optimized=sum(formats.get(ext,0) for ext in ('CR2','CR3','NEF','ARW','RAF'));other=n-optimized
         self.presetTitle.setText(tr('压缩级别'))
         self.choices.setVisible(packing and (not n or bool(optimized)))
         self.batchHint.setVisible(packing and bool(other))
         if packing and other:
-            desc='   '.join(f'{e} × {k:,}' for e,k in sorted(formats.items()) if e not in ('CR2','NEF','ARW','RAF'))
+            desc='   '.join(f'{e} × {k:,}' for e,k in sorted(formats.items()) if e not in ('CR2','CR3','NEF','ARW','RAF'))
             self.batchHint.setToolTip(desc)
         self.checkEpoch+=1
         # Keep the preflight records attached to the completed job until reset.
@@ -1736,7 +1749,7 @@ class Studio(QWidget):
             self.skipName=self.paths[skipped[0]].name
             warnings=[self.badPreview.get(i) or self.conflicts.get(i,'') for i in skipped]
             if all(msg in (tr('同名文件已存在，已跳过'),tr('目标重名，请分开保存'),tr('XMP 已存在，整组跳过')) for msg in warnings):self.skipLabel=tr('重名')
-            elif all('JPEG' in msg for msg in warnings):self.skipLabel=tr('无预览')
+            elif all(i in self.badPreview for i in skipped):self.skipLabel=tr('无预览')
         self.batchTypes=''
         if checked:
             parents={self.origin(self.paths[j]) if self.rel.get(self.paths[j],Path()).parts else self.paths[j].parent for j in checked}
@@ -1751,7 +1764,7 @@ class Studio(QWidget):
             other=n-sum(formats.get(key,0) for key in ('CR2','CR3','NEF','ARW','RAF'))
             cr3=formats.get('CR3',0)
             self.batchHint.setVisible(bool(other or cr3))
-            self.batchHint.setText(tr('{0} 份 CR3 将尝试专用压缩。缺少合适机内 JPEG 的文件将跳过。').format(cr3) if cr3 and not other else
+            self.batchHint.setText(tr('CR3 × {0} · 保留机内 JPEG 或 HEIC 预览').format(cr3) if cr3 and not other else
                                    tr('{0} 份文件使用通用封装，不保证缩小。').format(other))
             self.choices.setVisible(not self.paths or n>other)
             self.queue_metrics(n,size,xmp,k)
@@ -1974,7 +1987,7 @@ class Studio(QWidget):
             except OSError:continue
             if self.completedMode:self.clear_results()
             i=len(self.paths);self.paths.append(p);self.bytes[p]=length;self.table.insertRow(i)
-            fmt=p.suffix[1:].upper() if raw else 'RARC' if p.name.lower().endswith('.rawarc.jpg') else 'CR2C'
+            fmt=p.suffix[1:].upper() if raw else 'CR2C' if p.name.lower().endswith('.cr2c.jpg') else 'RARC'
             display=self.display_path(p)
             for j,txt in enumerate([display,f'{length/1e6:.2f} MB',tr('等待处理'),fmt,'—']):
                 item=QTableWidgetItem(txt);item.setToolTip(str(p));self.table.setItem(i,j,item)
@@ -2007,6 +2020,7 @@ class Studio(QWidget):
 
     def reset_thumbs(self):
         self.thumbs.stop();self.generation+=1
+        self.heicPending=None;self.heicPath=None;self.heicFrame=None
         self.thumbPool.clear();self.pending.clear()
         for i in self.cache:
             if i<self.film.count():self.film.item(i).setIcon(QIcon());self.table.item(i,0).setIcon(QIcon())
@@ -2039,6 +2053,7 @@ class Studio(QWidget):
             if i in self.cache:
                 self.cache.move_to_end(i);continue
             if i in self.pending:continue
+            if self.paths[i]==self.heicPending:continue
             self.pending.add(i)
             self.thumbPool.start(Thumbnail(self.paths[i],i,self.generation,self.ready,EXE))
             if len(self.pending)>=2:return
@@ -2094,6 +2109,10 @@ class Studio(QWidget):
         if self.follow.isChecked():self.select(self.active)
 
     def switch_rail(self,index):
+        if index!=1 and self.heicPath is not None:
+            # The full frame is for the loupe and 100% view only.
+            self.image.reset();self.lastImage=None
+            self.heicPath=None;self.heicFrame=None
         self.film.setVisible(index==1)
         self.count.show()
         self.batchbar.setVisible(bool(self.paths) and not self.focusbtn.isChecked())
@@ -2136,6 +2155,8 @@ class Studio(QWidget):
     def load_full(self):
         p=self.current_image()
         if p:
+            if p==self.heicPending:return None
+            if p==self.heicPath:return self.heicFrame
             try:return preview(p,None,EXE)[0]
             except ERRORS:return None
 
@@ -2148,8 +2169,13 @@ class Studio(QWidget):
     def enlarge(self,*args):
         p=self.current_image()
         if not p:return
-        try:pix,dims=preview(p,None,EXE)
-        except ERRORS:return
+        if p==self.heicPending:return
+        if p==self.heicPath:
+            if not self.heicFrame:return
+            pix,dims=self.heicFrame,self.dims
+        else:
+            try:pix,dims=preview(p,None,EXE)
+            except ERRORS:return
         dialog=QDialog(self);dialog.setWindowTitle(f'{p.name}    ·    {dims}    /    100%')
         dialog.resize(self.size())
         area=PanArea();area.setAlignment(Qt.AlignCenter)
@@ -2172,12 +2198,32 @@ class Studio(QWidget):
         if self.stack.currentIndex()!=1 or self.lastImage is None:return
         # A short inspector can push EXIF below the fold. Keep essential
         # settings beside the image, including in distraction-free mode.
-        caption=tr('机内 JPEG')
+        caption=tr('机内 HEIC') if self.lastImage==self.heicPath else tr('机内 JPEG')
         if self.photoInfo.isHidden() or self.focusbtn.isChecked() or self.scroll.verticalScrollBar().maximum():
             caption=self.shot.summary() or caption
         elif self.shot.captured:
             caption+=tr('    ·    拍摄于  ')+self.shot.captured
         self.meta.setText(caption)
+
+    def full_ready(self,epoch,path,result):
+        if epoch!=self.generation:return
+        self.heicPending=None
+        self.request_thumbs()
+        if self.stack.currentIndex()!=1:return
+        if path==self.current_image():
+            self.heicPath=path
+            frame,info=result
+            if frame is None:
+                self.heicFrame=None;self.heicError=info
+            else:
+                self.dims=info
+                self.heicFrame=QPixmap.fromImage(frame)
+                i=self.table.currentRow()
+                if self.paths[i]==path and i not in self.pending and i not in self.cache:
+                    self.thumb_ready(epoch,i,frame.scaled(480,320,Qt.KeepAspectRatio,Qt.SmoothTransformation),'')
+        # A rapid selection change can supersede a running job. Request only
+        # the latest frame rather than queueing every photo the user passed.
+        self.show_photo()
 
     def show_photo(self,*args):
         i=self.table.currentRow()
@@ -2200,7 +2246,22 @@ class Studio(QWidget):
             if p!=self.lastImage or size!=self.lastFit:
                 self.image.reset()
                 boxsize=size*self.devicePixelRatioF()
-                pix,self.dims=preview(p,boxsize,EXE)
+                if self.heicPath!=p:
+                    self.heicPath=None;self.heicFrame=None
+                if heic_preview(p):
+                    if self.heicPath!=p:
+                        if self.heicPending is None:
+                            self.heicPending=p
+                            self.thumbPool.start(FullPreview(p,self.generation,self.ready,EXE),2)
+                        self.image.setText(tr('正在读取 HEIC 预览…'));self.lastImage=None
+                        self.previewStatus.clear();self.meta.setText('');self.zoom.hide();self.loupe.hide()
+                        self.update_scope()
+                        return
+                    if self.heicFrame is None:
+                        if self.heicError is HeicUnavailable:raise HeicUnavailable()
+                        raise ValueError()
+                    pix=self.heicFrame.scaled(boxsize,Qt.KeepAspectRatio,Qt.SmoothTransformation)
+                else:pix,self.dims=preview(p,boxsize,EXE)
                 pix.setDevicePixelRatio(self.devicePixelRatioF())
                 self.image.setPixmap(pix)
                 self.scope.measure(pix)
@@ -2212,11 +2273,13 @@ class Studio(QWidget):
             badge=tr('原片') if raw else tr('仅预览')
             if i in self.proofs:badge=tr('逐字节匹配')
             elif i in self.outputs:
-                badge=tr('仅导出') if self.outputs[i].suffix.lower()=='.jpg' and self.outputs[i]!=p else tr('内置摘要一致')
+                badge=tr('仅导出') if self.outputs[i].suffix.lower() in ('.jpg','.heic') and self.outputs[i]!=p else tr('内置摘要一致')
+            if self.heicPath==p:badge+='    ·    HEIC'
             self.previewStatus.setText(f'{badge}    ·    {self.dims}')
             self.show_shot(shooting_info(p))
-        except ERRORS:
-            self.image.reset();self.image.setText(tr('无法读取机内预览'));self.lastImage=None
+        except ERRORS as error:
+            self.image.reset();self.lastImage=None
+            self.image.setText(tr('无法显示 HEIC 预览。请检查系统的 HEIF 和 HEVC 支持。') if isinstance(error,HeicUnavailable) else tr('无法读取机内预览'))
             self.show_shot(Shot())
             self.previewStatus.clear();self.meta.setText('');self.zoom.hide();self.loupe.hide()
         self.update_scope()

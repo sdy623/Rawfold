@@ -534,8 +534,20 @@ int run(const std::vector<fs::path> &args) {
     entry.stamp=rawarc::capture(path);
     entry.sides=rawarc::collect(path);
   }
-  if(cmd=="embedded" && args.size()==3) {
-    auto pic=rawarc::largest(readfile(path),rawarc::type(rawarc::filename(path)));
+  if((cmd=="embedded" && args.size()==3) || (cmd=="embedded-heic" && args.size()==4)) {
+    auto src=readfile(path);
+    auto ext=rawarc::type(rawarc::filename(path));
+    if(ext=="CR3") {
+      if(auto hdr=cr3preview::extract(src)) {
+        if(cmd=="embedded-heic") {
+          check(!fs::exists(args[3]),"Output already exists; refusing to overwrite");
+          writefile(args[3],hdr->prefix);
+        } else std::cout<<"0 "<<hdr->prefix.size()<<" "<<hdr->width<<" "<<hdr->height<<" HEIC\n";
+        return 0;
+      }
+    }
+    check(cmd=="embedded","No supported HEIC preview");
+    auto pic=rawarc::largest(src,ext);
     std::cout<<pic.pos<<" "<<pic.size<<" "<<pic.width<<" "<<pic.height<<"\n";return 0;
   }
   fs::path dest = path;
@@ -558,6 +570,7 @@ int run(const std::vector<fs::path> &args) {
   const bool wrapped=(cmd=="preview" || cmd=="unpack" || cmd=="verify") && rawarc::wrapped(b);
   if(wrapped) {
     entry.open(b);
+    if(cmd=="preview" && args.size()==3 && cr3preview::isHeic(b))dest.replace_extension(".HEIC");
     if(cmd=="unpack" && args.size()==3) {
       dest=path;dest.replace_extension();dest.replace_extension();
       if(entry.kind && dest.has_extension()) {
@@ -568,9 +581,14 @@ int run(const std::vector<fs::path> &args) {
       dest+=".restored."+rawarc::type(entry.name);
     }
   }
-  if(cmd!="verify")check(!fs::exists(dest),"Output already exists; refusing to overwrite");
+  if(cmd!="verify" && (!generic || args.size()==4))
+    check(!fs::exists(dest),"Output already exists; refusing to overwrite");
   ByteVec out;
-  if(generic)out=entry.generic(b,cmd=="pack-refine" || cmd=="pack-max",cmd=="pack-max");
+  if(generic) {
+    out=entry.generic(b,cmd=="pack-refine" || cmd=="pack-max",cmd=="pack-max");
+    if(args.size()==3 && cr3preview::isHeic(out))dest.replace_extension(".HEIC");
+    check(!fs::exists(dest),"Output already exists; refusing to overwrite");
+  }
   else if(wrapped) {
     if(cmd=="preview")append(out,b,0,entry.prefix);
     else {

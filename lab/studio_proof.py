@@ -87,7 +87,7 @@ def encode(exe,mode,source,partial,step):
             msg=errors[-1] if errors else tr('编码器异常退出。')
             for text,hint in (('Original changed',tr('原片在处理期间发生变化。')),
                               ('XMP',tr('XMP 无法读取、过大或已改变，请保留原片及边车。')),
-                              ('No suitable embedded',tr('无可直接预览的机内 JPEG，已保留原片。')),
+                              ('No suitable embedded',tr('无可用机内预览，已保留原片。')),
                               ('Unexpected RAW',tr('文件头与相机格式不匹配。')),
                               ('larger than 96',tr('空文件或超过当前 96 MiB 限制。')),
                               ('Malformed',tr('无法解析此 RAW 文件。')),

@@ -632,7 +632,7 @@ class BatchView(QWidget):
             self.levelTitle.setText({'verify':tr('只读校验'), 'unpack':tr('还原原片'), 'preview':tr('导出预览')}[mode])
             self.hint.setText({'verify':tr('解码并核对 SHA-256，无需原片'),
                                'unpack':tr('恢复 RAW 和随附的 XMP 边车'),
-                               'preview':tr('另存全尺寸机内 JPEG，不含 RAW')}[mode])
+                               'preview':tr('另存全尺寸机内预览，不含 RAW')}[mode])
         self.hint.setToolTip(w.batchHint.text() if generic else w.description.text() if packing else w.detail.text())
         for key, b in self.presets.items():
             b.setChecked(key == mode)
@@ -735,7 +735,7 @@ class BatchView(QWidget):
                 sidecars = sum(w.xmpCounts.get(i, 0) for i in w.outputs)
                 stage = tr('同时还原 {0:,} 份 XMP').format(sidecars) if sidecars else tr('已另存 RAW，未覆盖原文件')
             else:
-                stage = tr('归档内置的 SHA-256 一致') if mode=='verify' else tr('导出的 JPEG 不含 RAW 数据')
+                stage = tr('归档内置的 SHA-256 一致') if mode=='verify' else tr('导出的预览不含 RAW 数据')
             self.stage.setText(stage)
         else:
             self.meta.setText(w.batchName)
